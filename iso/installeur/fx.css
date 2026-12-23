@@ -68,3 +68,5 @@ body[data-fxid=fx] .fxorig{display:none!important}body[data-fxid=fx] .pf-v6-c-wi
 #app .pf-v6-c-wizard__main-body{background:rgba(2,9,12,.42)!important}
 .fxm0{margin:0!important}
 .pf-v6-c-menu__group-title{font-size:14px!important;color:var(--fxt2)!important;font-weight:600!important}
+.pf-v6-c-menu-toggle{border-radius:14px!important;background:rgba(4,24,31,.85)!important;color:var(--fxt)!important;border:1.5px solid var(--fxl)!important}.pf-v6-c-menu-toggle::before,.pf-v6-c-menu-toggle::after{border:0!important}.pf-v6-c-menu-toggle:disabled,.pf-v6-c-menu-toggle.pf-m-disabled{color:#86a7af!important;opacity:.75}
+#app .fxid h2{margin-bottom:14px}
