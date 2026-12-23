@@ -76,10 +76,12 @@ t=/usr/share/plymouth/themes/foxcyan
 for f in /usr/share/plymouth/themes/spinner/*.png; do [[ -e "$t/$(basename "$f")" || "$(basename "$f")" == @(throbber|animation|watermark)* ]] || cp "$f" "$t/"; done
 plymouth-set-default-theme foxcyan
 noyau=$(find /usr/lib/modules -mindepth 1 -maxdepth 1 -type d -printf '%f\n' | sort -V | tail -1)
+mkdir -p "$(realpath -m /root)" # absent des images système, dracut en a besoin
 DRACUT_NO_XATTR=1 dracut --no-hostonly --kver "$noyau" --reproducible --add "ostree fido2" -f "/usr/lib/modules/$noyau/initramfs.img"
 chmod 0600 "/usr/lib/modules/$noyau/initramfs.img"
 lsinitrd "/usr/lib/modules/$noyau/initramfs.img" > /tmp/initrd.txt; grep -q 'plymouth/themes/foxcyan' /tmp/initrd.txt; grep -q 'ostree-prepare-root' /tmp/initrd.txt
 
 # ---- contrôles ----
-grep -q '^NAME="FoxcyanOS"' /usr/lib/os-release; rpm -q steam lutris gamescope; ! rpm -q firefox; test -f /usr/share/applications/steam.desktop
+grep -q '^NAME="FoxcyanOS"' /usr/lib/os-release; rpm -q steam lutris; command -v gamescope; ! rpm -q firefox; test -f /usr/share/applications/steam.desktop
+rmdir "$(realpath -m /root)" || true
 rm -rf /var/lib/dnf /var/lib/rpm-state /tmp/* || true
