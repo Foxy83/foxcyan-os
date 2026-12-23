@@ -1,10 +1,19 @@
 name: Regarde
-on: { workflow_dispatch: }
+on:
+  workflow_dispatch:
+    inputs:
+      essai: { description: "Essai dont le disque est gardé", required: true }
 jobs:
   regarde:
     runs-on: ubuntu-latest
-    permissions: { contents: read, packages: read }
+    permissions: { contents: read, actions: read }
     steps:
       - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - uses: actions/download-artifact@v5
+        with: { run-id: "${{ inputs.essai }}", github-token: "${{ github.token }}", path: d, name: disque }
       - run: |
-          sudo podman run --rm ghcr.io/foxy83/foxcyanos:stable bash -c 'rpm -q bootupd grub2-common shim-x64 mokutil; find /usr/lib/bootupd /usr/lib/efi /usr/lib/ostree-boot /boot -maxdepth 6 | grep -v modules | head -80; for f in $(find /usr/lib/bootupd -name "*.cfg"); do echo "=== $f"; cat $f; done; cat /usr/lib/bootupd/updates/EFI.json; cat /etc/default/grub; ls /etc/grub.d'
+          zstd -q -d --sparse d/disque.zst -o disque.img; rm d/disque.zst
+          L=$(sudo losetup -Pf --show disque.img); sudo mkdir -p /mnt/{e,b,r}; sudo mount -o ro ${L}p1 /mnt/e; sudo mount -o ro ${L}p2 /mnt/b; sudo mount -o ro ${L}p3 /mnt/r
+          echo DEBUT; sudo find /mnt/e /mnt/b -maxdepth 5 -not -path '*/i386-pc/*' -not -path '*/fonts/*' -printf '%y %s %p -> %l\n'
+          for f in $(sudo find /mnt/e /mnt/b/grub2 /mnt/b/loader* -name '*.cfg' -o -name grubenv -o -name '*.conf'); do echo "=== $f"; sudo cat "$f"; done
+          for f in $(sudo find /mnt/r -maxdepth 9 -path '*anaconda*' -name '*.log' 2>/dev/null | grep -E 'menu|secureboot|ks-script|program' ); do echo "=== $f"; sudo tail -c 6000 "$f"; done; echo FIN
