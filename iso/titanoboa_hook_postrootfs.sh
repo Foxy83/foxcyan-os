@@ -95,6 +95,7 @@ bootloader --append "rootflags=compress=zstd:1"
 
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks
+%include /usr/share/anaconda/post-scripts/foxcyan-id.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %include /usr/share/anaconda/post-scripts/secureboot-docs.ks
@@ -298,6 +299,7 @@ systemctl disable foxcyanos-materiel.service || :
 # en français, clavier compris ; l'installeur propose d'autres langues
 printf 'LANG=fr_FR.UTF-8\n' >/etc/locale.conf
 printf 'KEYMAP=fr\n' >/etc/vconsole.conf
-printf '[Layout]\nLayoutList=fr\nUse=true\n' >/etc/xdg/kxkbrc
+printf '[Layout]\nLayoutList=fr\nOptions=caps:shiftlock\nResetOldOptions=true\nUse=true\n' >/etc/xdg/kxkbrc
 for f in /usr/share/applications/liveinst.desktop /usr/share/applications/anaconda.desktop; do [[ -f "$f" ]] && sed -i -E '/^Name\[/d; s/^Name=.*/Name=Installer FoxcyanOS/; s/^Icon=.*/Icon=foxcyanos/' "$f"; done
+bash "$(dirname "${BASH_SOURCE[0]}")/installeur/pose.sh"
 true

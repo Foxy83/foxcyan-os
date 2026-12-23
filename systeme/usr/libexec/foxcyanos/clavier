@@ -1,0 +1,7 @@
+#!/usr/bin/env bash
+# Reprend le clavier choisi à l'installation. En AZERTY, Verr. Maj agit comme sous Windows : chiffres et « ? » sans Maj.
+set -euo pipefail
+l=$(localectl status | sed -n 's/^ *X11 Layout: *//p'); v=$(localectl status | sed -n 's/^ *X11 Variant: *//p'); k=$(localectl status | sed -n 's/^ *VC Keymap: *//p')
+[[ -z "$l" || "$l" == "(unset)" ]] && case "$k" in fr*) l=fr ;; be*) l=be ;; *) exit 0 ;; esac
+{ printf '[Layout]\nLayoutList=%s\nVariantList=%s\nUse=true\n' "$l" "$v"; case "$l" in fr*|be*) printf 'Options=caps:shiftlock\nResetOldOptions=true\n' ;; esac; } > /etc/xdg/kxkbrc
+chmod 0644 /etc/xdg/kxkbrc

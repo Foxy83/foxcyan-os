@@ -9,7 +9,7 @@ for (let i = 0; i < allPanels.length; ++i) {
             w.reloadConfig();
         }
         if (w.type === "org.kde.plasma.icontasks" && !String(w.readConfig("launchers", "")).trim()) {
-            w.writeConfig("launchers", ["applications:mysurf.desktop", "applications:steam.desktop", "preferred://filemanager", "applications:io.github.kolunmi.Bazaar.desktop"]);
+            w.writeConfig("launchers", ["applications:mysurf.desktop", "applications:steam.desktop", "preferred://filemanager", "applications:io.github.kolunmi.Bazaar.desktop", "applications:fr.foxcyan.os.maj.desktop"]);
             w.reloadConfig();
         }
     }

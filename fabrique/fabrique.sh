@@ -4,7 +4,8 @@ set -euxo pipefail
 : "${EDITION:?}" "${REGISTRE:?}" "${VERSION:?}"
 
 cp -a /ctx/systeme/. /
-chmod 0755 /usr/bin/mysurf /usr/libexec/foxcyanos/*
+chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/*
+chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.maj.policy /usr/share/polkit-1/rules.d/60-foxcyanos-maj.rules
 
 # ---- MySurf, seul navigateur du système. L'archive est vérifiée avant d'être posée. ----
 curl -fsSL --retry 5 --retry-all-errors https://surf.foxcyan.fr/maj.json -o /tmp/maj.json
@@ -69,7 +70,12 @@ mkdir -p /etc/skel/.config; touch /etc/skel/.config/no-show-user-motd
 for f in /usr/share/applications/*{yafti,bazzite-documentation,bazzite-steam-bpm}*.desktop; do [[ -f "$f" ]] && kwriteconfig6 --file "$f" --group "Desktop Entry" --key NoDisplay true; done
 
 # ---- services ----
-systemctl enable foxcyanos-materiel.service
+systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service
+# l'appli Mises à jour (+ et −)
+verif() { python3 -c 'import cairo, gi; gi.require_version("Gtk", "4.0"); gi.require_foreign("cairo"); from gi.repository import Gtk'; }
+verif || { dnf5 -y install gtk4 python3-gobject python3-cairo; verif; }
+python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
+bootc upgrade --help | head -40; bootc status --help | head -30
 
 # ---- écran de démarrage, à mettre dans l'image de démarrage du noyau ----
 t=/usr/share/plymouth/themes/foxcyan

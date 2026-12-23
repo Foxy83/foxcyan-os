@@ -1,0 +1,43 @@
+#!/usr/bin/python3 -I
+"""Partie administrateur de l'appli Mises à jour. maj etat | cherche | installe | retour"""
+import json, os, subprocess, sys
+PAUSE = "/var/lib/foxcyanos/pause"
+def dit(**k): print(json.dumps(k, ensure_ascii=False), flush=True)
+def image(d):
+    i = (d or {}).get("image") or {}
+    return {"version": i.get("version") or "", "date": i.get("timestamp") or "", "empreinte": i.get("imageDigest") or ""} if i else None
+def etat():
+    s = json.loads(subprocess.run(["bootc", "status", "--json"], check=True, capture_output=True, text=True).stdout)["status"]; b = s.get("booted") or {}; c = b.get("cachedUpdate") or None
+    ici = image(b); n = {"version": c.get("version") or "", "date": c.get("timestamp") or "", "empreinte": c.get("imageDigest") or ""} if c else None
+    if n and ici and n["empreinte"] == ici["empreinte"]: n = None
+    dit(t="etat", ici=ici, neuf=n, prete=image(s.get("staged")), avant=image(s.get("rollback")), retour=bool(s.get("rollbackQueued")), pause=os.path.exists(PAUSE))
+def lance(*a):
+    r = subprocess.run(a, capture_output=True, text=True)
+    if r.returncode: dit(t="erreur", texte=(r.stderr or r.stdout).strip()[-400:]); sys.exit(1)
+def installe():
+    try: os.remove(PAUSE)
+    except FileNotFoundError: pass
+    l, e = os.pipe(); p = subprocess.Popen(["bootc", "upgrade", "--progress-fd", str(e)], pass_fds=[e], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True); os.close(e); der = -1
+    with os.fdopen(l) as f:
+        for x in f:
+            try: j = json.loads(x)
+            except ValueError: continue
+            g = lambda *n: next((j[k] for k in n if isinstance(j.get(k), (int, float))), 0); tache = j.get("task", "")
+            tt = g("bytesTotal", "bytes_total") or 0; fait = g("bytes")
+            if not tt: tt, fait = g("stepsTotal", "steps_total"), g("steps")
+            if not tt: continue
+            q = min(1, fait / tt); v = round((q * .8 if tache == "pulling" else .8 + q * .12 if tache == "importing" else .92 + q * .07) * 100)
+            if v > der: der = v; dit(t="avance", v=v, tache=tache)
+    err = p.stderr.read(); p.wait()
+    if p.returncode:
+        if "progress-fd" in err: lance("bootc", "upgrade")
+        else: dit(t="erreur", texte=err.strip()[-400:]); sys.exit(1)
+def principal():
+    a = sys.argv[1] if len(sys.argv) == 2 else ""
+    if a not in ("etat", "cherche", "installe", "retour"): sys.exit("maj etat | cherche | installe | retour")
+    if a == "cherche": lance("bootc", "upgrade", "--check")
+    if a == "installe": installe()
+    if a == "retour":
+        lance("bootc", "rollback"); os.makedirs("/var/lib/foxcyanos", exist_ok=True); open(PAUSE, "w").close()
+    etat()
+principal()

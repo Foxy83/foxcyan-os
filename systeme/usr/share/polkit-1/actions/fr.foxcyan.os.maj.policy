@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<!DOCTYPE policyconfig PUBLIC "-//freedesktop//DTD PolicyKit Policy Configuration 1.0//EN" "http://www.freedesktop.org/standards/PolicyKit/1/policyconfig.dtd">
+<policyconfig>
+  <vendor>Foxcyan</vendor>
+  <vendor_url>https://os.foxcyan.fr/foxcyanos</vendor_url>
+  <action id="fr.foxcyan.os.maj">
+    <description>Mettre FoxcyanOS à jour</description>
+    <message>Ton mot de passe est demandé pour changer la version de FoxcyanOS.</message>
+    <icon_name>foxcyanos</icon_name>
+    <defaults><allow_any>auth_admin</allow_any><allow_inactive>auth_admin</allow_inactive><allow_active>auth_admin_keep</allow_active></defaults>
+    <annotate key="org.freedesktop.policykit.exec.path">/usr/libexec/foxcyanos/maj</annotate>
+  </action>
+</policyconfig>

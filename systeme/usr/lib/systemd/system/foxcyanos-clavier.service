@@ -1,0 +1,12 @@
+[Unit]
+Description=FoxcyanOS : clavier choisi à l'installation
+ConditionPathExists=!/etc/xdg/kxkbrc
+After=systemd-localed.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/foxcyanos/clavier
+
+[Install]
+WantedBy=multi-user.target graphical.target

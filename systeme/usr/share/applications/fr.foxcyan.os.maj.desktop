@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=Mises à jour
+Name[en]=Updates
+GenericName=Mises à jour de FoxcyanOS
+Comment=Passer à la version suivante ou revenir à la précédente
+Exec=/usr/bin/foxcyanos-maj
+Icon=foxcyanos-maj
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.os.maj
+Categories=System;Settings;
+Keywords=mise à jour;version;update;retour;rollback;
