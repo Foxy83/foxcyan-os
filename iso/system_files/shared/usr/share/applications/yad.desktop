@@ -1,0 +1,7 @@
+[Desktop Entry]
+Type=Application
+Name=FoxcyanOS
+Exec=/usr/bin/yad
+Icon=foxcyanos
+NoDisplay=true
+StartupWMClass=yad

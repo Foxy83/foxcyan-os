@@ -59,6 +59,8 @@ k() { kwriteconfig6 --file /etc/xdg/kdeglobals "$@"; }
 k --group KDE --key LookAndFeelPackage fr.foxcyan.os.desktop; k --group KDE --key widgetStyle Breeze
 k --group General --key ColorScheme Foxcyan; k --group General --key AccentColor 0,229,255; k --group General --key BrowserApplication mysurf.desktop
 k --group Icons --key Theme breeze-dark
+# Verr. Num. allumé dès l'écran de connexion (0 : allumé)
+kwriteconfig6 --file /etc/xdg/kcminputrc --group Keyboard --key NumLock 0
 # barre des tâches : le renard, MySurf, Steam, les fichiers
 gabarit=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js
 sed -i '/^const allPanels/,$d' "$gabarit"; cat /usr/share/foxcyanos/barre.js >> "$gabarit"

@@ -1,5 +1,6 @@
 /* Installeur FoxcyanOS : Foxcyan ID, avancement réel et habillage. Se pose par-dessus l'installeur sans toucher à ses choix de disque. */
 import cockpit from "cockpit";
+import "./qr.js";
 const API = "https://account.foxcyan.fr/installation.php", $ = (s, r) => (r || document).querySelector(s), A = "#anaconda-screen-accounts-create-account";
 const h = (t, a, ...f) => { const n = document.createElement(t); for (const k in a || {}) { if (k.slice(0, 2) === "on") n.addEventListener(k.slice(2), a[k]); else if (a[k] === true) n.setAttribute(k, ""); else if (a[k] !== false && a[k] != null) n.setAttribute(k, a[k]); } n.append(...f.flat().filter(x => x != null && x !== false)); return n; };
 const fr = () => (document.documentElement.lang || "fr").slice(0, 2) === "fr", dit = (f, e) => (fr() ? f : e);
@@ -10,28 +11,56 @@ const MOTS = [[/Confirmez la phrase secrète/g, "Confirmation"], [/Laissez les d
 function mots(r) { if (!fr()) return; const w = document.createTreeWalker(r, 4); for (let n = r.nodeType === 3 ? r : w.nextNode(); n; n = r.nodeType === 3 ? null : w.nextNode()) { if (n.parentElement?.closest(".fxid,.fxi")) continue; let t = n.nodeValue; for (const [a, b] of MOTS) t = t.replace(a, b); if (t !== n.nodeValue) n.nodeValue = t; } }
 
 /* ---- Foxcyan ID ---- */
-const E = { mode: "fx", onglet: 0, moi: null, faute: "" };
+const E = { mode: "fx", onglet: 0, moi: null, faute: "", qr: null };
 const pose = (s, v) => { const i = $(s); if (!i) return false; Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value").set.call(i, v); i.dispatchEvent(new Event("input", { bubbles: true })); return true; };
 function nomPC(p) { let n = p.toLowerCase().replace(/[^a-z0-9._-]/g, "").replace(/^[-.]+/, "").slice(0, 28); if (!n || /^\d+$/.test(n)) n = "fx" + n; if (["root", "bin", "daemon", "adm", "lp", "sync", "shutdown", "halt", "mail", "operator", "games", "ftp", "nobody", "home", "system"].includes(n)) n += "-pc"; return n; }
 async function demande(d) {
     let t; try { t = await cockpit.spawn(["curl", "-sS", "--proto", "=https", "--max-time", "25", "-H", "Content-Type: application/json", "-H", "X-Foxcyan-Installation: 1", "--data-binary", "@-", API], { err: "message" }).input(JSON.stringify(d)); } catch (e) { throw new Error(dit("Pas d’internet pour le moment. Branche un câble, ou choisis ton Wi-Fi en bas à droite de l’écran, puis réessaie.", "No internet right now. Plug in a cable or pick your Wi-Fi at the bottom right, then try again.")); }
     let j; try { j = JSON.parse(t); } catch (e) { throw new Error(dit("Foxcyan ID ne répond pas. Réessaie dans un instant.", "Foxcyan ID is not answering. Try again in a moment.")); } if (!j.ok) throw new Error(j.message); return j;
 }
-async function entre(d) { // le compte est vérifié en ligne, puis le compte du PC prend le même nom et le même mot de passe
-    const j = await demande(d), n = nomPC(j.pseudo); E.moi = { ...j, pc: n }; pose(A + "-full-name", j.nom.replace(/:/g, "")); pose(A + "-user-name", n); pose(A + "-password-field", d.mdp); pose(A + "-password-confirm-field", d.mdp);
+async function entre(d) { pret(await demande(d), d.mdp); } // le compte est vérifié en ligne
+function pret(j, mdp) { // le compte du PC prend le nom du Foxcyan ID et le mot de passe donné
+    const n = nomPC(j.pseudo); finQR(); E.qr = null; E.moi = { ...j, pc: n }; pose(A + "-full-name", j.nom.replace(/:/g, "")); pose(A + "-user-name", n); pose(A + "-password-field", mdp); pose(A + "-password-confirm-field", mdp);
     cockpit.file("/run/foxcyan-id.json", { superuser: "try" }).replace(JSON.stringify({ pseudo: j.pseudo, nom: j.nom, mail: j.mail, pc: n, photo: j.photo || "" })).catch(() => {}); dessine();
 }
-function vide() { E.moi = null; for (const c of ["-full-name", "-user-name", "-password-field", "-password-confirm-field"]) pose(A + c, ""); cockpit.file("/run/foxcyan-id.json", { superuser: "try" }).replace(null).catch(() => {}); }
+/* QR code : le téléphone déjà connecté valide, puis on choisit le mot de passe du PC (celui du compte ne passe jamais par le téléphone) */
+let Q = null; const finQR = () => { if (Q) clearTimeout(Q.t); Q = null; };
+function dessinQR(url) {
+    const m = window.FxQR(url, "M"), n = m.length, N = "http://www.w3.org/2000/svg", v = document.createElementNS(N, "svg"), p = document.createElementNS(N, "path"); let d = "";
+    for (let y = 0; y < n; y++) for (let x = 0; x < n; x++) if (m[y][x]) d += `M${x} ${y}h1v1h-1z`;
+    v.setAttribute("viewBox", `-3 -3 ${n + 6} ${n + 6}`); v.setAttribute("role", "img"); v.setAttribute("aria-label", dit("QR code de connexion", "Sign-in QR code")); p.setAttribute("d", d); v.append(p); return v;
+}
+function carteQR() {
+    const c = h("div", { class: "c" }), t = h("p"), b = h("button", { type: "button", class: "fxl", hidden: true, onclick: () => lance() }, dit("Nouveau code", "New code")), z = h("aside", { class: "fxqr" }, c, h("b", null, dit("Avec ton téléphone", "With your phone")), t, b); let tours = 0;
+    const dis = (x, encore) => { t.textContent = x; b.hidden = !encore; if (encore) c.classList.add("off"); };
+    async function lance() {
+        finQR(); const q = Q = { t: 0 }; c.className = "c att"; c.replaceChildren(); dis(dit("Scanne ce code avec un téléphone connecté à Foxcyan : aucun identifiant à taper.", "Scan this code with a phone signed in to Foxcyan: nothing to type."));
+        let j; try { j = await demande({ a: "qr" }); } catch (e) { if (Q === q) dis(e.message, true); return; } if (Q !== q) return; c.className = "c"; c.append(dessinQR(j.url)); const fin = Date.now() + j.ttl * 1000;
+        const voit = async () => {
+            if (Q !== q) return; if (!z.isConnected) { finQR(); return; } if (Date.now() > fin) { if (tours++ < 5) lance(); else dis(dit("Le code a expiré.", "The code has expired."), true); return; }
+            let r; try { r = await demande({ a: "qretat", jeton: j.jeton }); } catch (e) { r = {}; } if (Q !== q) return;
+            if (r.pseudo) { finQR(); E.qr = r; dessine(); return; } if (r.etat === "non") { dis(dit("Refusé sur le téléphone.", "Declined on the phone."), true); return; } if (r.etat === "expire") { lance(); return; }
+            if (r.etat === "lu") { c.classList.add("off"); t.textContent = dit("Salut " + r.nom + " ! Valide sur ton téléphone.", "Hi " + r.nom + "! Confirm on your phone."); } q.t = setTimeout(voit, 2000);
+        }; q.t = setTimeout(voit, 2000);
+    }
+    lance(); return z;
+}
+function vide() { E.moi = null; E.qr = null; for (const c of ["-full-name", "-user-name", "-password-field", "-password-confirm-field"]) pose(A + c, ""); cockpit.file("/run/foxcyan-id.json", { superuser: "try" }).replace(null).catch(() => {}); }
 const OEIL = "<svg viewBox='0 0 24 24'><path d='M2 12s4-7 10-7 10 7 10 7-4 7-10 7S2 12 2 12z'/><circle cx='12' cy='12' r='3'/></svg>";
 function champ(nom, titre, o = {}) { const i = h("input", { name: nom, type: o.type || "text", autocomplete: "off", spellcheck: "false", autocapitalize: "none", required: true, minlength: o.min, maxlength: o.max || 254, placeholder: o.ex }), z = h("div", { class: "z" }, i, o.fin ? h("span", null, o.fin) : null); if (o.type === "password") { const b = h("button", { type: "button", title: dit("Voir le mot de passe", "Show password"), onclick: () => { i.type = i.type === "password" ? "text" : "password"; i.focus(); } }); b.innerHTML = OEIL; z.append(b); } return h("label", null, titre, z, o.note ? h("small", null, o.note) : null); }
 function tete(b) { const c = h("canvas", { width: 184, height: 184 }); createImageBitmap(new Blob([Uint8Array.from(atob(b), x => x.charCodeAt(0))])).then(i => c.getContext("2d").drawImage(i, 0, 0, 184, 184)).catch(() => {}); return c; }
 let P = null;
 function dessine() {
-    if (!P) return; document.body.dataset.fxid = E.mode; P.replaceChildren();
+    if (!P) return; document.body.dataset.fxid = E.mode; P.replaceChildren(); finQR();
     if (E.mode === "local") { P.append(h("button", { type: "button", class: "fxl fxretour", onclick: () => { E.mode = "fx"; vide(); dessine(); } }, dit("Utiliser plutôt mon Foxcyan ID", "Use my Foxcyan ID instead"))); return; }
     if (E.moi) {
         const m = E.moi; P.append(h("div", { class: "fxok" }, m.photo ? tete(m.photo) : h("div", { class: "r" }, m.nom.slice(0, 1).toUpperCase()), h("div", null, h("b", null, m.nom), h("span", null, m.mail))),
             h("p", { class: "n" }, dit("Ton PC s’ouvrira avec le nom ", "Your PC will open with the name "), h("b", null, m.pc), dit(" et ce même mot de passe, même sans internet.", " and this same password, even offline.")), h("button", { type: "button", class: "fxl", onclick: () => { vide(); dessine(); } }, dit("Changer de compte", "Use another account"))); return;
+    }
+    if (E.qr) {
+        const m = E.qr, b = h("button", { class: "fxb", type: "submit" }, dit("Valider", "Confirm")), f = h("form", { class: "fxf", novalidate: true, onsubmit: e => { e.preventDefault(); const v = Object.fromEntries(new FormData(f)); f.querySelector(".fxerr")?.remove(); const x = v.mdp.length < 6 ? dit("Il faut au moins 6 caractères.", "Use at least 6 characters.") : v.mdp !== v.mdp2 ? dit("Les deux mots de passe sont différents.", "The passwords don’t match.") : ""; if (x) b.before(h("div", { class: "fxerr", role: "alert" }, x)); else pret(m, v.mdp); } },
+            champ("mdp", dit("Mot de passe de ce PC", "Password for this PC"), { type: "password", note: dit("Tu peux reprendre celui de ton Foxcyan ID.", "You can reuse your Foxcyan ID password.") }), champ("mdp2", dit("Encore une fois", "Once more"), { type: "password" }), b);
+        P.append(h("div", { class: "fxok" }, m.photo ? tete(m.photo) : h("div", { class: "r" }, m.nom.slice(0, 1).toUpperCase()), h("div", null, h("b", null, m.nom), h("span", null, m.mail))), h("p", { class: "n fxm" }, dit("Plus qu’à choisir le mot de passe qui ouvrira ce PC, même sans internet.", "Now choose the password that opens this PC, even offline.")), f, h("button", { type: "button", class: "fxl", onclick: () => { vide(); dessine(); } }, dit("Changer de compte", "Use another account"))); f.elements.mdp.focus(); return;
     }
     const on = h("div", { class: "fxon", role: "tablist", "data-n": E.onglet }, h("i"), [dit("Se connecter", "Sign in"), dit("Créer un compte", "Create account")].map((t, n) => h("button", { type: "button", role: "tab", "aria-selected": String(E.onglet === n), onclick: () => { if (E.onglet === n) return; E.onglet = n; E.faute = ""; on.dataset.n = n; on.querySelectorAll("button").forEach((b, k) => b.setAttribute("aria-selected", String(k === n))); setTimeout(dessine, 260); } }, t)));
     const b = h("button", { class: "fxb", type: "submit" }, E.onglet ? dit("Créer mon Foxcyan ID", "Create my Foxcyan ID") : dit("Se connecter", "Sign in")), f = h("form", { class: "fxf", novalidate: true, onsubmit: async e => {
@@ -40,7 +69,7 @@ function dessine() {
     } }, E.onglet ? [champ("pseudo", dit("Pseudo", "Username"), { max: 32, note: dit("Lettres, chiffres, point, tiret. C’est aussi le nom de ton compte sur ce PC.", "Letters, digits, dot, dash.") }), champ("adresse", dit("Ton adresse", "Your address"), { max: 32, fin: "@foxcyan.fr" }), h("div", { class: "d" }, champ("mdp", dit("Mot de passe", "Password"), { type: "password", note: dit("12 caractères au moins", "At least 12 characters") }), champ("naissance", dit("Date de naissance", "Date of birth"), { type: "date" }))]
         : [champ("id", dit("Pseudo ou adresse Foxcyan", "Username or Foxcyan address")), champ("mdp", dit("Mot de passe", "Password"), { type: "password" })], b);
     f.elements.pseudo?.addEventListener("input", () => { const a = f.elements.adresse; if (!a.dataset.t) a.value = f.elements.pseudo.value.toLowerCase().replace(/[^a-z0-9._-]/g, ""); }); f.elements.adresse?.addEventListener("input", e => { e.target.dataset.t = "1"; });
-    P.append(h("h2", null, dit("Ton Foxcyan ID", "Your Foxcyan ID")), h("p", null, dit("Un seul compte pour ton PC et pour toute la suite Foxcyan. Il marche aussi sans internet, avec le même mot de passe.", "One account for your PC and the whole Foxcyan suite. It also works offline, with the same password.")), on, f, h("button", { type: "button", class: "fxl", onclick: () => { E.mode = "local"; vide(); dessine(); } }, dit("Continuer sans Foxcyan ID", "Continue without a Foxcyan ID")));
+    P.append(...[h("h2", null, dit("Ton Foxcyan ID", "Your Foxcyan ID")), h("p", null, dit("Un seul compte pour ton PC et pour toute la suite Foxcyan. Il marche aussi sans internet, avec le même mot de passe.", "One account for your PC and the whole Foxcyan suite. It also works offline, with the same password.")), on, f, h("button", { type: "button", class: "fxl", onclick: () => { E.mode = "local"; vide(); dessine(); } }, dit("Continuer sans Foxcyan ID", "Continue without a Foxcyan ID")), E.onglet ? null : carteQR()].filter(Boolean));
 }
 function comptes() { const f = $(".pf-v6-c-wizard__main-body " + A + "-full-name")?.closest("form"); if (f) f.classList.add("fxorig"); if (!f) { if (P) { P = null; delete document.body.dataset.fxid; } return; } if (P?.isConnected) return; P = h("div", { class: "fxid" }); f.before(P); dessine(); }
 

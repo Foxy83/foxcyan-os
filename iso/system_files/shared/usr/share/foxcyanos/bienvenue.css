@@ -1,6 +1,0 @@
-window, dialog, box { background: #04151b; color: #eafcff; font-family: Roboto, "Noto Sans"; font-size: 15px; }
-label { color: #eafcff; }
-button { margin: 14px 6px 10px; padding: 10px 22px; border-radius: 99px; border: 1px solid rgba(0,229,255,.45); background: rgba(0,229,255,.08); box-shadow: none; text-shadow: none; }
-button:hover { background: rgba(0,229,255,.24); }
-button:focus { background: #00e5ff; border-color: #00e5ff; }
-button:focus label { color: #00171c; font-weight: bold; }

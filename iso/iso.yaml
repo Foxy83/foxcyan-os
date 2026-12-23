@@ -1,6 +1,25 @@
 label: "FoxcyanOS"
 grub2:
-  timeout: 3
+  # Ce texte est recopié tel quel en tête du menu : d'abord l'attente, puis les couleurs et le thème.
+  # Si le démarrage sécurisé refuse les polices, le menu reste en mode texte, cyan sur noir.
+  timeout: |-
+    5
+    set color_normal=cyan/black
+    set menu_color_normal=cyan/black
+    set menu_color_highlight=black/cyan
+    insmod all_video
+    insmod gfxterm
+    insmod gfxmenu
+    insmod png
+    search --no-floppy --set=menu --file /EFI/foxcyan/theme.txt
+    if loadfont ($menu)/EFI/foxcyan/t24.pf2; then
+      loadfont ($menu)/EFI/foxcyan/t46.pf2
+      loadfont ($menu)/EFI/foxcyan/t17.pf2
+      set gfxmode=1920x1080,1600x900,1280x800,1280x720,1024x768,auto
+      set theme=($menu)/EFI/foxcyan/theme.txt
+      export theme
+      terminal_output gfxterm
+    fi
   entries:
     - name: "Installer FoxcyanOS"
       linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=FoxcyanOS enforcing=0 rd.live.image locale.LANG=fr_FR.UTF-8 vconsole.keymap=fr"

@@ -78,6 +78,10 @@ dnf install -y grub2-efi-x64-cdboot
 mkdir -p /boot/efi
 cp -av /usr/lib/efi/*/*/EFI /boot/efi/
 
+# FoxcyanOS : menu de démarrage noir et cyan (voir iso.yaml)
+mkdir -p /boot/efi/EFI/foxcyan
+cp -v /usr/share/foxcyanos/menu/* /boot/efi/EFI/foxcyan/
+
 # Copy in the iso config for image-builder
 mkdir -p /usr/lib/bootc-image-builder
 cp /src/iso.yaml /usr/lib/bootc-image-builder/iso.yaml
@@ -103,9 +107,9 @@ cat /usr/lib/bootc-image-builder/iso.yaml
 # Remove fallback efi
 cp -v /boot/efi/EFI/fedora/grubx64.efi /boot/efi/EFI/BOOT/fbx64.efi # NOTE: remove this line if breaks bootloader
 
-# Set the timezone to UTC
+# FoxcyanOS : heure de Paris par défaut, l'installeur la change selon le lieu
 rm -f /etc/localtime
-systemd-firstboot --timezone UTC
+systemd-firstboot --timezone Europe/Paris
 
 # / in a booted live ISO is an overlayfs with upperdir pointed somewhere under /run
 # This means that /var/tmp is also technically under /run.

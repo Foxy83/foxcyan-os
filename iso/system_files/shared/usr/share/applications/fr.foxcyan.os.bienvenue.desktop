@@ -1,0 +1,8 @@
+[Desktop Entry]
+Type=Application
+Name=FoxcyanOS
+Comment=Accueil de FoxcyanOS
+Exec=/usr/bin/foxcyanos-bienvenue
+Icon=foxcyanos
+NoDisplay=true
+StartupWMClass=fr.foxcyan.os.bienvenue

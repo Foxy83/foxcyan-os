@@ -96,6 +96,7 @@ bootloader --append "rootflags=compress=zstd:1"
 %include /usr/share/anaconda/post-scripts/disable-fedora-flatpak.ks
 %include /usr/share/anaconda/post-scripts/install-flatpaks.ks
 %include /usr/share/anaconda/post-scripts/foxcyan-id.ks
+%include /usr/share/anaconda/post-scripts/menu.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %include /usr/share/anaconda/post-scripts/secureboot-docs.ks
@@ -301,5 +302,9 @@ printf 'LANG=fr_FR.UTF-8\n' >/etc/locale.conf
 printf 'KEYMAP=fr\n' >/etc/vconsole.conf
 printf '[Layout]\nLayoutList=fr\nOptions=caps:shiftlock\nResetOldOptions=true\nUse=true\n' >/etc/xdg/kxkbrc
 for f in /usr/share/applications/liveinst.desktop /usr/share/applications/anaconda.desktop; do [[ -f "$f" ]] && sed -i -E '/^Name\[/d; s/^Name=.*/Name=Installer FoxcyanOS/; s/^Icon=.*/Icon=foxcyanos/' "$f"; done
+chmod 0755 /usr/bin/foxcyanos-bienvenue /usr/bin/on_gui_login.sh; python3 -m py_compile /usr/bin/foxcyanos-bienvenue; rm -rf /usr/bin/__pycache__
+# dernières fenêtres faites avec yad (réparation, messages) : le renard plutôt que l'icône par défaut
+for f in /usr/share/applications/*yad*.desktop; do [[ "$f" == */yad.desktop ]] || sed -i 's/^Icon=.*/Icon=foxcyanos/' "$f"; done
+grep -q '^Icon=foxcyanos' /usr/share/applications/yad.desktop
 bash "$(dirname "${BASH_SOURCE[0]}")/installeur/pose.sh"
 true

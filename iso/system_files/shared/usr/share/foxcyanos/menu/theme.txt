@@ -1,0 +1,61 @@
+# FoxcyanOS : menu de démarrage, fond noir et texte cyan
+title-text: ""
+desktop-color: "#000000"
+desktop-image: "fond.png"
+terminal-font: "Foxcyan Regular 17"
++ image {
+  left = 50%-90
+  top = 50%-330
+  width = 180
+  height = 180
+  file = "logo.png"
+}
++ label {
+  left = 0
+  top = 50%-130
+  width = 100%
+  height = 60
+  align = "center"
+  text = "FoxcyanOS"
+  font = "FoxcyanTitre Regular 46"
+  color = "#00e5ff"
+}
++ boot_menu {
+  left = 50%-330
+  top = 50%-40
+  width = 660
+  height = 290
+  item_font = "Foxcyan Regular 24"
+  item_color = "#00c4db"
+  selected_item_font = "Foxcyan Regular 24"
+  selected_item_color = "#000000"
+  selected_item_pixmap_style = "choix_*.png"
+  item_height = 26
+  item_padding = 0
+  item_spacing = 52
+  icon_width = 0
+  icon_height = 0
+  item_icon_space = 6
+  scrollbar = false
+}
++ label {
+  id = "__timeout__"
+  left = 0
+  top = 50%+270
+  width = 100%
+  height = 26
+  align = "center"
+  text = "Démarrage dans %d s"
+  font = "Foxcyan Regular 17"
+  color = "#00e5ff"
+}
++ label {
+  left = 0
+  top = 100%-60
+  width = 100%
+  height = 26
+  align = "center"
+  text = "Flèches haut et bas pour choisir, Entrée pour lancer"
+  font = "Foxcyan Regular 17"
+  color = "#0a8a9b"
+}

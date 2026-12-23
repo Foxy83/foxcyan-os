@@ -24,3 +24,12 @@ jq -c '{pseudo,nom,mail,pc}' "$f" > "$r/var/lib/foxcyanos/id.json"; chmod 0644 "
 rm -f "$f"
 %end
 FIN
+# l'heure : une horloge déjà réglée par internet n'est plus remplacée par celle de la carte mère (décalée d'une heure ou deux si elle suit l'heure locale)
+python3 - <<'FIN'
+import glob, re
+f = glob.glob("/usr/lib*/python3*/site-packages/pyanaconda/timezone.py")[0]; s = open(f).read()
+if "is_system_clock_synchronized" not in s:
+    a = '    cmd = "hwclock"\n    args = ["--hctosys"]\n'; assert s.count(a) == 1
+    s = s.replace(a, '    # FoxcyanOS : heure déjà donnée par internet\n    import subprocess\n    if subprocess.run(["timedatectl", "show", "-p", "NTPSynchronized", "--value"], capture_output=True, text=True).stdout.strip() == "yes":\n        return\n\n' + a)
+    compile(s, f, "exec"); open(f, "w").write(s)
+FIN

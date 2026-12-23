@@ -1,0 +1,48 @@
+#!/usr/bin/python3
+"""Accueil de l'ISO FoxcyanOS. « foxcyanos-bienvenue » choisit la page ; code de sortie : 10 installer, 20 réparer, 30 éteindre, 0 continuer."""
+import os, sys
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, GLib, Gtk
+
+PAGES = {
+    "accueil": ("Bienvenue sur FoxcyanOS", "Installe-le, ou regarde d’abord : rien n’est écrit sur ton disque tant que tu n’as pas validé.\nLes jeux et les pilotes graphiques arrivent une fois installé.", [("Installer FoxcyanOS", 10, True), ("Essayer d’abord", 0, False), ("Réparer le démarrage", 20, False)]),
+    "ancien": ("Démarrage à changer", "Ce PC a démarré en mode ancien (CSM ou Legacy).\nOuvre les réglages de la carte mère, active le mode UEFI, puis recommence.", [("Éteindre", 30, True)]),
+    "memoire": ("Peu de mémoire", "Ce PC a moins de 5 Go de mémoire : l’installation risque d’échouer.\nFoxcyanOS demande 8 Go.", [("Continuer", 0, True)]),
+    "carte": ("Carte graphique ancienne", "Cette carte Nvidia n’est plus prise en charge par les pilotes récents.\nLe bureau marchera, mais pas les jeux 3D.", [("Continuer", 0, True)]),
+}
+CSS = """
+window,window.background{background:radial-gradient(circle at 50% 22%,#07313c 0%,#04171d 48%,#02090c 100%);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
+headerbar{background:transparent;border:0;box-shadow:none;color:#eafcff;min-height:40px;}
+headerbar button{color:#d5f1f5;}
+.titre{font-size:33px;font-weight:800;letter-spacing:-1px;color:#fff;}
+.dit{font-size:16px;color:#b9d6dc;}
+.pilule{padding:13px 28px;border-radius:99px;border:0;background:rgba(0,229,255,.1);color:#00e5ff;font-size:16px;font-weight:700;box-shadow:none;transition:background 200ms;}
+.pilule:hover{background:rgba(0,229,255,.24);}
+.pilule.vif{background:#00e5ff;color:#00171c;}
+.pilule.vif:hover{background:#7df6ff;}
+.pilule:focus-visible{outline:3px solid #fff;outline-offset:3px;}
+"""
+page = PAGES.get(sys.argv[1] if len(sys.argv) > 1 else "accueil", PAGES["accueil"]); sortie = 0
+
+class Appli(Gtk.Application):
+    def __init__(self): super().__init__(application_id="fr.foxcyan.os.bienvenue")
+    def do_activate(self):
+        Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True)
+        s = Gtk.CssProvider(); s.load_from_data(CSS, -1); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_USER)
+        Gtk.Window.set_default_icon_name("foxcyanos")
+        f = Gtk.ApplicationWindow(application=self, title="FoxcyanOS", default_width=760, default_height=470, resizable=False)
+        h = Gtk.HeaderBar(); h.set_title_widget(Gtk.Label(label="")); f.set_titlebar(h)
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, margin_start=40, margin_end=40, margin_bottom=40); f.set_child(b)
+        i = Gtk.Image.new_from_file(os.environ.get("FOXCYANOS_LOGO", "/usr/share/foxcyanos/icones/256.png")); i.set_pixel_size(132); b.append(i)
+        b.append(Gtk.Label(label=page[0], css_classes=["titre"], margin_top=14))
+        b.append(Gtk.Label(label=page[1], css_classes=["dit"], margin_top=10, wrap=True, max_width_chars=68, justify=Gtk.Justification.CENTER))
+        l = Gtk.Box(spacing=12, halign=Gtk.Align.CENTER, margin_top=30); b.append(l)
+        for t, n, vif in page[2]:
+            x = Gtk.Button(label=t, css_classes=["pilule", "vif"] if vif else ["pilule"]); x.connect("clicked", self.fin, n); l.append(x)
+            if vif: f.set_focus(x)
+        f.present()
+    def fin(self, _, n):
+        global sortie
+        sortie = n; self.quit()
+Appli().run([]); sys.exit(sortie)
