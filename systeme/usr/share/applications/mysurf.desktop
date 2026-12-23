@@ -1,0 +1,21 @@
+[Desktop Entry]
+Type=Application
+Name=MySurf
+GenericName=Navigateur web
+Comment=Le navigateur Foxcyan
+Exec=/usr/bin/mysurf %u
+Icon=mysurf
+Terminal=false
+StartupNotify=true
+StartupWMClass=mysurf
+Categories=Network;WebBrowser;
+MimeType=text/html;application/xhtml+xml;x-scheme-handler/http;x-scheme-handler/https;
+Actions=fenetre;prive;
+
+[Desktop Action fenetre]
+Name=Nouvelle fenêtre
+Exec=/usr/bin/mysurf --new-window
+
+[Desktop Action prive]
+Name=Nouvelle fenêtre privée
+Exec=/usr/bin/mysurf --private-window

@@ -1,0 +1,5 @@
+#!/bin/sh
+# Lance MySurf. La première fois, il est posé dans le dossier de l'utilisateur : il peut alors se mettre à jour tout seul.
+app="$HOME/.local/opt/mysurf/mysurf-bin"
+if [ ! -x "$app" ]; then sh /usr/share/foxcyanos/mysurf/installer.sh >/dev/null 2>&1 || exec /usr/share/foxcyanos/mysurf/mysurf-bin "$@"; fi
+exec "$app" "$@"

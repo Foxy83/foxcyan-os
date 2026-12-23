@@ -1,0 +1,21 @@
+#!/usr/bin/env bash
+# Une seule ISO pour tous les PC : ici, le système passe tout seul sur l'édition qui a les pilotes de la carte graphique.
+set -euo pipefail
+. /usr/share/foxcyanos/edition
+etat=/var/lib/foxcyanos; mkdir -p "$etat"
+carte=$(lspci -nn | grep '\[03' || true)
+[[ -n "$carte" ]] || exit 0
+[[ "$(cat "$etat/carte" 2>/dev/null || true)" != "$carte" ]] || exit 0 # déjà traité : un choix fait à la main est respecté
+voulu=foxcyanos
+if grep -qi nvidia <<< "$carte"; then
+  case "$(/usr/libexec/bazzite-detect-nvidia-support-status || true)" in
+    supported|unknown) voulu=foxcyanos-nvidia-open ;;
+    legacy) voulu=foxcyanos-nvidia ;;
+  esac
+fi
+if [[ "$voulu" != "$EDITION" ]]; then
+  mkdir -p /run/foxcyanos; echo telechargement > /run/foxcyanos/pilotes; chmod 0644 /run/foxcyanos/pilotes
+  bootc switch "${REGISTRE}/${voulu}:stable"
+  echo pret > /run/foxcyanos/pilotes
+fi
+printf '%s\n' "$carte" > "$etat/carte"

@@ -1,0 +1,10 @@
+#!/usr/bin/env bash
+# Prévient l'utilisateur pendant et après la mise en place des pilotes graphiques.
+f=/run/foxcyanos/pilotes; vu=""
+avis() { notify-send -a FoxcyanOS -i foxcyanos "$@"; }
+for ((i = 0; i < 1080; i++)); do
+  e=$(cat "$f" 2>/dev/null || true)
+  if [[ "$e" == telechargement && -z "$vu" ]]; then vu=1; avis "Ta carte graphique est reconnue" "Ses pilotes se téléchargent. Tu peux utiliser ton PC normalement."; fi
+  if [[ "$e" == pret ]]; then r=$(avis -u critical -A maintenant="Redémarrer" -A tard="Plus tard" --wait "Ta carte graphique est prête" "Redémarre pour profiter de toute sa puissance."); [[ "$r" == maintenant ]] && systemctl reboot; exit 0; fi
+  sleep 10
+done

@@ -1,0 +1,49 @@
+name: Système
+on:
+  workflow_dispatch:
+  push:
+    branches: [main]
+    paths: ["Containerfile", "fabrique/**", "systeme/**", "VERSION", ".github/workflows/systeme.yml"]
+  schedule:
+    - cron: "20 4 * * 3" # chaque mercredi : dernières mises à jour de la base et de MySurf
+concurrency:
+  group: systeme-${{ github.ref }}
+  cancel-in-progress: true
+jobs:
+  fabrique:
+    name: ${{ matrix.edition }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { edition: foxcyanos, base: bazzite }
+          - { edition: foxcyanos-nvidia-open, base: bazzite-nvidia-open }
+          - { edition: foxcyanos-nvidia, base: bazzite-nvidia }
+    steps:
+      - name: Faire de la place
+        uses: ublue-os/remove-unwanted-software@695eb75bc387dbcd9685a8e72d23439d8686cba6
+        with:
+          remove-codeql: true
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Fabriquer l'image
+        env:
+          PROPRIO: ${{ github.repository_owner }}
+        run: |
+          R="ghcr.io/${PROPRIO,,}"; V=$(cat VERSION); echo "R=$R" >> "$GITHUB_ENV"; echo "V=$V" >> "$GITHUB_ENV"
+          sudo podman pull --retry 5 "ghcr.io/ublue-os/${{ matrix.base }}:stable"
+          sudo podman build --network=host --build-arg BASE="ghcr.io/ublue-os/${{ matrix.base }}:stable" --build-arg EDITION="${{ matrix.edition }}" --build-arg REGISTRE="$R" --build-arg VERSION="$V" \
+            --label org.opencontainers.image.title="${{ matrix.edition }}" --label org.opencontainers.image.version="$V.$(date +%Y%m%d)" --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" --label org.opencontainers.image.description="FoxcyanOS" \
+            -t "$R/${{ matrix.edition }}:stable" .
+      - name: Publier
+        if: github.ref == 'refs/heads/main'
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$JETON" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          I="$R/${{ matrix.edition }}"; D="$V.$(date +%Y%m%d)"
+          sudo podman tag "$I:stable" "$I:$D"
+          sudo podman push --retry 5 "$I:$D"; sudo podman push --retry 5 "$I:stable"

@@ -1,0 +1,10 @@
+label: "FoxcyanOS"
+grub2:
+  timeout: 3
+  entries:
+    - name: "Installer FoxcyanOS"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=FoxcyanOS enforcing=0 rd.live.image locale.LANG=fr_FR.UTF-8 vconsole.keymap=fr"
+      initrd: "/images/pxeboot/initrd.img"
+    - name: "Installer FoxcyanOS (affichage simple)"
+      linux: "/images/pxeboot/vmlinuz quiet rhgb root=live:CDLABEL=FoxcyanOS enforcing=0 rd.live.image locale.LANG=fr_FR.UTF-8 vconsole.keymap=fr nomodeset"
+      initrd: "/images/pxeboot/initrd.img"

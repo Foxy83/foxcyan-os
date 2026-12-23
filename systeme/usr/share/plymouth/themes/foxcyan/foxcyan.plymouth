@@ -1,0 +1,54 @@
+[Plymouth Theme]
+Name=Foxcyan
+Description=Démarrage FoxcyanOS
+ModuleName=two-step
+
+[two-step]
+Font=Noto Sans 14
+TitleFont=Noto Sans Light 30
+ImageDir=/usr/share/plymouth/themes/foxcyan
+DialogHorizontalAlignment=.5
+DialogVerticalAlignment=.72
+TitleHorizontalAlignment=.5
+TitleVerticalAlignment=.72
+HorizontalAlignment=.5
+VerticalAlignment=.74
+WatermarkHorizontalAlignment=.5
+WatermarkVerticalAlignment=.42
+Transition=none
+TransitionDuration=0.0
+BackgroundStartColor=0x02080b
+BackgroundEndColor=0x02080b
+ProgressBarBackgroundColor=0x0c2a33
+ProgressBarForegroundColor=0x00e5ff
+MessageBelowAnimation=true
+
+[boot-up]
+UseEndAnimation=false
+
+[shutdown]
+UseEndAnimation=false
+
+[reboot]
+UseEndAnimation=false
+
+[updates]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour de FoxcyanOS
+SubTitle=N’éteins pas ton ordinateur
+
+[system-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour de FoxcyanOS
+SubTitle=N’éteins pas ton ordinateur
+
+[firmware-upgrade]
+SuppressMessages=true
+ProgressBarShowPercentComplete=true
+UseProgressBar=true
+Title=Mise à jour de la carte mère
+SubTitle=N’éteins pas ton ordinateur

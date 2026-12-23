@@ -1,0 +1,17 @@
+[Unit]
+Description=FoxcyanOS : choisir les pilotes adaptés à la carte graphique
+Wants=network-online.target
+After=network-online.target
+ConditionKernelCommandLine=!rd.live.image
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/foxcyanos/materiel
+Restart=on-failure
+RestartSec=120
+TimeoutStartSec=3h
+Nice=10
+IOSchedulingClass=idle
+
+[Install]
+WantedBy=multi-user.target

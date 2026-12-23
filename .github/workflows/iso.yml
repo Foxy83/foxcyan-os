@@ -1,0 +1,48 @@
+name: ISO
+on:
+  workflow_dispatch:
+jobs:
+  iso:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      packages: read
+    steps:
+      - name: Faire de la place
+        uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+        with:
+          tool-cache: true
+      - name: Disque de travail
+        run: |
+          sudo mkdir -p /mnt/travail; df -h / /mnt
+          sudo truncate -s 110G /mnt/podman-storage.img
+          sudo mkfs.btrfs -f -m single -d single /mnt/podman-storage.img
+          sudo podman system reset --force; sudo systemctl stop podman.service || true
+          L=$(sudo losetup --find --show --direct-io=on /mnt/podman-storage.img); sudo mkdir -p /mnt/podman-storage
+          sudo mount -o compress-force=zstd:2,discard=async,noatime "$L" /mnt/podman-storage
+          sudo mkdir -p /mnt/podman-storage/storage /mnt/podman-storage/tmp /var/lib/containers/storage
+          sudo mount --bind /mnt/podman-storage/storage /var/lib/containers/storage
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Préparer l'installeur
+        env:
+          PROPRIO: ${{ github.repository_owner }}
+        run: |
+          I="ghcr.io/${PROPRIO,,}/foxcyanos:stable"; echo "V=$(cat VERSION)" >> "$GITHUB_ENV"
+          sudo env TMPDIR=/mnt/podman-storage/tmp podman build --cap-add sys_admin --security-opt label=disable --build-arg BASE_IMAGE="$I" --build-arg INSTALL_IMAGE_PAYLOAD="$I" --build-arg FLATPAK_DIR_SHORTNAME=kde_flatpaks -t localhost/payload:latest iso/
+      - name: Fabriquer l'ISO
+        id: iso
+        uses: ublue-os/titanoboa@cb43b4bd9a015fa70dd12a92668fb8d928128416
+        with:
+          image-ref: localhost/payload:latest
+          iso-dest: FoxcyanOS-${{ env.V }}.iso
+      - name: Ranger
+        run: |
+          mkdir sortie; sudo mv "${{ steps.iso.outputs.iso-dest }}" "sortie/FoxcyanOS-$V.iso"; sudo chown -R "$USER" sortie
+          cd sortie; sha256sum "FoxcyanOS-$V.iso" | tee "FoxcyanOS-$V.iso.sha256"; ls -lh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: FoxcyanOS-${{ env.V }}
+          path: sortie
+          compression-level: 0
+          retention-days: 30
+          if-no-files-found: error
