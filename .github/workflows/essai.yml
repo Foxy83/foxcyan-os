@@ -1,0 +1,43 @@
+name: Essai
+on:
+  workflow_dispatch:
+    inputs:
+      iso:
+        description: "Numéro de la fabrication ISO à essayer"
+        required: true
+jobs:
+  iso:
+    name: Clé USB
+    runs-on: ubuntu-latest
+    permissions: { contents: read, actions: read }
+    steps:
+      - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - uses: actions/download-artifact@v5
+        with: { run-id: "${{ inputs.iso }}", github-token: "${{ github.token }}", path: iso, merge-multiple: true }
+      - run: sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 qemu-utils ovmf socat imagemagick
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { path: code, clean: false }
+      - run: |
+          (cd iso && sha256sum -c *.sha256)
+          sudo truncate -s 60G disque.img; sudo bash code/essai/lance.sh "-cdrom $(ls iso/*.iso) -boot d" 20 40 60 80 100 120 150 180 220 260
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: essai-iso, path: vues, retention-days: 3 }
+  disque:
+    name: Système installé
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - run: sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 qemu-utils ovmf socat imagemagick
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { path: code }
+      - run: |
+          I=ghcr.io/foxy83/foxcyanos:stable; sudo truncate -s 60G disque.img
+          sudo podman pull -q $I
+          sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v "$PWD:/s" $I bootc install to-disk --via-loopback --generic-image --filesystem btrfs --wipe --karg console=ttyS0 --karg quiet --karg rhgb /s/disque.img
+          sudo podman rmi -f $I
+          sudo bash code/essai/lance.sh "@identifiants" 15 30 50 75 100 130 170 210 260 320
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: essai-disque, path: vues, retention-days: 3 }

@@ -1,0 +1,22 @@
+#!/usr/bin/env bash
+# lance.sh "options qemu" t1 t2… : démarre un PC virtuel et photographie son écran aux secondes demandées
+set -ux
+o=$1; shift; mkdir -p vues; c=()
+if [[ "$o" == @identifiants ]]; then
+  o=""
+  u=$(printf 'u foxy 1000 "Foxy" /var/home/foxy /bin/bash\nm foxy wheel\n' | base64 -w0)
+  t=$(printf 'd /etc/plasmalogin.conf.d 0755 root root -\nf /etc/plasmalogin.conf.d/essai.conf 0644 root root - [Autologin]\\nUser=foxy\\nSession=plasma.desktop\\n\nd /var/home/foxy 0700 foxy foxy -\n' | base64 -w0)
+  c=(-smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
+fi
+cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+# shellcheck disable=SC2086
+qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 9G -machine q35 -device virtio-vga,xres=1600,yres=900 -display none \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+  -drive file=disque.img,format=raw,if=virtio,cache=unsafe -nic user,model=virtio-net-pci -device qemu-xhci -device usb-tablet \
+  -monitor unix:mon.sock,server,nowait -serial file:vues/serie.txt "${c[@]}" $o &
+q=$!; d=$SECONDS
+for s in "$@"; do
+  while ((SECONDS - d < s)); do sleep 1; done
+  echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 1; convert v.ppm "vues/$(printf %03d "$s").jpg"
+done
+kill $q; chmod -R a+rX vues; ls -la vues
