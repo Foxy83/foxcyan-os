@@ -14,6 +14,6 @@ jobs:
       - run: |
           zstd -q -d --sparse d/disque.zst -o disque.img; rm d/disque.zst
           L=$(sudo losetup -Pf --show disque.img); sudo mkdir -p /mnt/{e,b,r}; sudo mount -o ro ${L}p1 /mnt/e; sudo mount -o ro ${L}p2 /mnt/b; sudo mount -o ro ${L}p3 /mnt/r
-          echo DEBUT; sudo find /mnt/e /mnt/b -maxdepth 5 -not -path '*/i386-pc/*' -not -path '*/fonts/*' -printf '%y %s %p -> %l\n'
-          for f in $(sudo find /mnt/e /mnt/b/grub2 /mnt/b/loader* -name '*.cfg' -o -name grubenv -o -name '*.conf'); do echo "=== $f"; sudo cat "$f"; done
-          for f in $(sudo find /mnt/r -maxdepth 9 -path '*anaconda*' -name '*.log' 2>/dev/null | grep -E 'menu|secureboot|ks-script|program' ); do echo "=== $f"; sudo tail -c 6000 "$f"; done; echo FIN
+          echo DEBUT; sudo find /mnt/e /mnt/b -maxdepth 4 -newermt 2026-12-22 -printf '%TT %y %s %p\n' | sort
+          sudo find /mnt/r -maxdepth 9 -path '*anaconda*' -printf '%TT %s %p\n' 2>/dev/null | head -60
+          sudo grep -rhE 'menu|bootup|kickstart|ks-script|script|/boot' /mnt/r/var/log/anaconda /mnt/r/*/var/log/anaconda 2>/dev/null | cut -c1-260 | tail -120; echo FIN
