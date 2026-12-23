@@ -7,7 +7,9 @@ if [[ "$o" == @identifiants ]]; then
   o=""
   u=$(printf 'u foxy 1000 "Foxy" /var/home/foxy /bin/bash\nm foxy wheel\n' | base64 -w0)
   t=$(printf 'd /etc/plasmalogin.conf.d 0755 root root -\nf /etc/plasmalogin.conf.d/essai.conf 0644 root root - [Autologin]\\nUser=foxy\\nSession=plasma.desktop\\n\nd /var/home/foxy 0700 foxy foxy -\n' | base64 -w0)
-  c=(-smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
+  e=$(printf '[Unit]\nWants=network-online.target\nAfter=network-online.target\nConditionPathExists=!/var/essai\n[Service]\nType=oneshot\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "touch /var/essai; bootc upgrade --check; bootc switch ghcr.io/foxy83/foxcyanos-nvidia-open:stable && echo ESSAI-BASCULE-BONNE; bootc status; sync; systemctl reboot"\n' | base64 -w0)
+  w=$(printf '[Unit]\nWants=essai.service\n' | base64 -w0)
+  c=(-smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.essai.service=$e" -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$w" -smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi
 rm -f ./*.sock; [[ -f vars.fd ]] || cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 # shellcheck disable=SC2086
