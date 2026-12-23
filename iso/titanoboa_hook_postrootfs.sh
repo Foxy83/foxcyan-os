@@ -30,8 +30,6 @@ imageref="${imageref%%:*}"
 imagetag="$(podman images --format '{{ .Tag }}\n' "$imageref" | head -1)"
 sbkey='https://github.com/ublue-os/akmods/raw/main/certs/public_key.der'
 SECUREBOOT_KEY="/usr/share/ublue-os/sb_pubkey.der"
-SECUREBOOT_DOC_URL="https://os.foxcyan.fr/foxcyanos#demarrage-securise"
-SECUREBOOT_DOC_URL_QR="/usr/share/ublue-os/secure_boot_qr.png"
 
 # Bazzite anaconda profile
 : ${VARIANT_ID:?}
@@ -99,7 +97,6 @@ bootloader --append "rootflags=compress=zstd:1"
 %include /usr/share/anaconda/post-scripts/menu.ks
 %include /usr/share/anaconda/post-scripts/restore-selinux-labels.ks
 %include /usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
-%include /usr/share/anaconda/post-scripts/secureboot-docs.ks
 # Must run last because set-kargs writes a new bootversion.
 %include /usr/share/anaconda/post-scripts/set-vconsole-keymap.ks
 
@@ -110,7 +107,8 @@ cat <<EOF >>/usr/share/anaconda/post-scripts/secureboot-enroll-key.ks
 %post --erroronfail --nochroot --log=/tmp/anacoda_custom_logs/secureboot-enroll-key.log
 set -oue pipefail
 
-readonly ENROLLMENT_PASSWORD="universalblue"
+# court, et les mêmes touches en AZERTY et en QWERTY : l'écran bleu parle anglais
+readonly ENROLLMENT_PASSWORD="foxos"
 readonly SECUREBOOT_KEY="$SECUREBOOT_KEY"
 
 if [[ ! -d "/sys/firmware/efi" ]]; then
@@ -129,23 +127,27 @@ if [[ ":Jupiter:Galileo:Fremont:" =~ ":\$SYS_ID:" ]]; then
 	exit 0
 fi
 
+# la clé reste aussi sur le disque : le menu de démarrage peut la proposer à nouveau
+esp=/mnt/sysroot/boot/efi
+if [[ -d "\$esp/EFI" ]]; then mkdir -p "\$esp/EFI/foxcyan"; cp "\$SECUREBOOT_KEY" "\$esp/EFI/foxcyan/foxcyanos.der" || :; fi
+
+# sans démarrage sécurisé, l'écran bleu ne sert à rien
+etat="\$(LC_ALL=C mokutil --sb-state 2>&1 || :)"
+echo "\$etat"
+if [[ "\$etat" != *"SecureBoot enabled"* ]]; then
+	echo "Secure Boot is off. Skipping key enrollment."
+	exit 0
+fi
+
 mokutil --timeout -1 || :
 echo -e "\$ENROLLMENT_PASSWORD\n\$ENROLLMENT_PASSWORD" | mokutil --import "\$SECUREBOOT_KEY" || :
+# l'installeur explique l'écran bleu avant de redémarrer (fx.js)
+etat="\$(LC_ALL=C mokutil -t "\$SECUREBOOT_KEY" 2>&1 || :)"
+echo "\$etat"
+if [[ "\$etat" == *"in the enrollment request"* ]]; then echo oui >/run/foxcyan-cle; chmod 0644 /run/foxcyan-cle; fi
 %end
 EOF
 
-cat <<EOF >>/usr/share/anaconda/post-scripts/secureboot-docs.ks
-%post --nochroot --log=/tmp/anacoda_custom_logs/secureboot-docs.log
-SECUREBOOT_KEY="$SECUREBOOT_KEY"
-SECUREBOOT_DOC_URL="$SECUREBOOT_DOC_URL"
-SECUREBOOT_DOC_URL_QR="$SECUREBOOT_DOC_URL_QR"
-
-LC_ALL=C mokutil -t "\$SECUREBOOT_KEY" | grep -q "is already in the enrollment request" && \
-    run0 --user=liveuser yad --timeout=0 --on-top --button=Ok:0 --image="\$SECUREBOOT_DOC_URL_QR" --text="<b>Démarrage sécurisé :</b>\nAu redémarrage, un écran bleu apparaît une seule fois. Suis ce guide :\n\$SECUREBOOT_DOC_URL"
-%end
-EOF
-
-qrencode -o "$SECUREBOOT_DOC_URL_QR" "$SECUREBOOT_DOC_URL"
 
 # TODO (@Zeglius): Hide grub by default and set timeout to 5 seconds
 # # Hide grub by default and set timeout to 5 seconds

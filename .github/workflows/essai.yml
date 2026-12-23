@@ -8,8 +8,10 @@ on:
       gestes: { description: "Instants et gestes sur la clé USB", default: "20 40 60" }
       apres: { description: "Instants et gestes au redémarrage sur le disque installé", default: "" }
       disque: { description: "Instants et gestes sur le système installé", default: "" }
+      sb: { description: "Démarrage sécurisé", type: boolean, default: false }
 jobs:
   iso:
+    env: { SB: "${{ inputs.sb && '1' || '' }}" }
     name: Clé USB
     if: inputs.iso != ''
     runs-on: ubuntu-latest
@@ -24,8 +26,8 @@ jobs:
       - run: |
           (cd iso && sha256sum -c *.sha256)
           sudo truncate -s 60G disque.img; [[ "${{ inputs.gestes }}" =~ ^[a-z0-9,:+\ -]+$ ]]
-          sudo bash code/essai/lance.sh "-cdrom $(ls iso/*.iso) -boot d" ${{ inputs.gestes }}
-          [[ "${{ inputs.apres }}" =~ ^[a-z0-9,:+\ -]*$ ]]; if [[ -n "${{ inputs.apres }}" ]]; then sudo env P=b bash code/essai/lance.sh "" ${{ inputs.apres }}; fi
+          sudo env SB=$SB bash code/essai/lance.sh "-cdrom $(ls iso/*.iso) -boot d" ${{ inputs.gestes }}
+          [[ "${{ inputs.apres }}" =~ ^[a-z0-9,:+\ -]*$ ]]; if [[ -n "${{ inputs.apres }}" ]]; then sudo env SB=$SB P=b bash code/essai/lance.sh "" ${{ inputs.apres }}; fi
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: essai-iso, path: vues, retention-days: 3 }

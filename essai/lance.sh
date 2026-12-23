@@ -1,5 +1,6 @@
 #!/usr/bin/env bash
 # lance.sh "options qemu" t1 t2… : démarre un PC virtuel et photographie son écran aux secondes demandées.
+# SB=1 : avec le démarrage sécurisé.
 # « t:c,x,y » clique avant la photo, « t:k,touche » tape une touche, « t:t,texte » écrit.
 set -ux
 o=$1; shift; mkdir -p vues; c=()
@@ -11,10 +12,10 @@ if [[ "$o" == @identifiants ]]; then
   w=$(printf '[Unit]\nWants=essai.service\n' | base64 -w0)
   c=(-smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.essai.service=$e" -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$w" -smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi
-rm -f ./*.sock; [[ -f vars.fd ]] || cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+rm -f ./*.sock; [[ -f vars.fd ]] || cp /usr/share/OVMF/OVMF_VARS_4M${SB:+.ms}.fd vars.fd
 # shellcheck disable=SC2086
-qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 9G -machine q35 -device virtio-vga,xres=1600,yres=900 -display none \
-  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
+qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 9G -machine q35${SB:+,smm=on} ${SB:+-global driver=cfi.pflash01,property=secure,value=on} -device virtio-vga,xres=1600,yres=900 -display none \
+  -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M${SB:+.ms}.fd -drive if=pflash,format=raw,file=vars.fd \
   -drive file=disque.img,format=raw,if=virtio,cache=unsafe -nic user,model=virtio-net-pci -device qemu-xhci -device usb-tablet \
   -monitor unix:mon.sock,server,nowait -qmp unix:qmp.sock,server,nowait -serial file:vues/${P:-a}serie.txt "${c[@]}" $o &
 q=$!; d=$SECONDS
