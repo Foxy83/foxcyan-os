@@ -12,7 +12,7 @@ concurrency:
 jobs:
   fabrique:
     name: ${{ matrix.edition }}
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-26.04
     permissions:
       contents: read
       packages: write
@@ -34,7 +34,7 @@ jobs:
           PROPRIO: ${{ github.repository_owner }}
         run: |
           R="ghcr.io/${PROPRIO,,}"; V=$(cat VERSION); echo "R=$R" >> "$GITHUB_ENV"; echo "V=$V" >> "$GITHUB_ENV"
-          sudo podman pull --retry 5 "ghcr.io/ublue-os/${{ matrix.base }}:stable"
+          sudo podman pull "ghcr.io/ublue-os/${{ matrix.base }}:stable"
           sudo podman build --network=host --build-arg BASE="ghcr.io/ublue-os/${{ matrix.base }}:stable" --build-arg EDITION="${{ matrix.edition }}" --build-arg REGISTRE="$R" --build-arg VERSION="$V" \
             --label org.opencontainers.image.title="${{ matrix.edition }}" --label org.opencontainers.image.version="$V.$(date +%Y%m%d)" --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" --label org.opencontainers.image.description="FoxcyanOS" \
             -t "$R/${{ matrix.edition }}:stable" .
@@ -46,4 +46,4 @@ jobs:
           echo "$JETON" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
           I="$R/${{ matrix.edition }}"; D="$V.$(date +%Y%m%d)"
           sudo podman tag "$I:stable" "$I:$D"
-          sudo podman push --retry 5 "$I:$D"; sudo podman push --retry 5 "$I:stable"
+          sudo podman push "$I:$D"; sudo podman push "$I:stable"
