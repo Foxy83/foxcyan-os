@@ -9,16 +9,16 @@ if [[ "$o" == @identifiants ]]; then
   t=$(printf 'd /etc/plasmalogin.conf.d 0755 root root -\nf /etc/plasmalogin.conf.d/essai.conf 0644 root root - [Autologin]\\nUser=foxy\\nSession=plasma.desktop\\n\nd /var/home/foxy 0700 foxy foxy -\n' | base64 -w0)
   c=(-smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi
-cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
+rm -f ./*.sock; [[ -f vars.fd ]] || cp /usr/share/OVMF/OVMF_VARS_4M.fd vars.fd
 # shellcheck disable=SC2086
 qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 9G -machine q35 -device virtio-vga,xres=1600,yres=900 -display none \
   -drive if=pflash,format=raw,readonly=on,file=/usr/share/OVMF/OVMF_CODE_4M.fd -drive if=pflash,format=raw,file=vars.fd \
   -drive file=disque.img,format=raw,if=virtio,cache=unsafe -nic user,model=virtio-net-pci -device qemu-xhci -device usb-tablet \
-  -monitor unix:mon.sock,server,nowait -qmp unix:qmp.sock,server,nowait -serial file:vues/serie.txt "${c[@]}" $o &
+  -monitor unix:mon.sock,server,nowait -qmp unix:qmp.sock,server,nowait -serial file:vues/${P:-a}serie.txt "${c[@]}" $o &
 q=$!; d=$SECONDS
 for x in "$@"; do
   s=${x%%:*}; while ((SECONDS - d < s)); do sleep 1; done
   if [[ "$x" == *:* ]]; then python3 "$(dirname "$0")/geste.py" "${x#*:}"; sleep 1; fi
-  echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 1; convert v.ppm "vues/$(printf %04d "$s").jpg"
+  echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 1; convert v.ppm "vues/${P:-a}$(printf %04d "$s").jpg"
 done
-kill $q; chmod -R a+rX vues; ls -la vues
+kill $q; wait $q; chmod -R a+rX vues; ls -la vues
