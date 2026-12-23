@@ -1,0 +1,10 @@
+name: Regarde
+on: { workflow_dispatch: }
+jobs:
+  regarde:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - run: |
+          sudo podman run --rm ghcr.io/foxy83/foxcyanos:stable bash -c 'rpm -q bootupd grub2-common shim-x64 mokutil; find /usr/lib/bootupd /usr/lib/efi /usr/lib/ostree-boot /boot -maxdepth 6 | grep -v modules | head -80; for f in $(find /usr/lib/bootupd -name "*.cfg"); do echo "=== $f"; cat $f; done; cat /usr/lib/bootupd/updates/EFI.json; cat /etc/default/grub; ls /etc/grub.d'

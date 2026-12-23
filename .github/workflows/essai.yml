@@ -28,9 +28,18 @@ jobs:
           sudo truncate -s 60G disque.img; [[ "${{ inputs.gestes }}" =~ ^[a-z0-9,:+\ -]+$ ]]
           sudo env SB=$SB bash code/essai/lance.sh "-cdrom $(ls iso/*.iso) -boot d" ${{ inputs.gestes }}
           [[ "${{ inputs.apres }}" =~ ^[a-z0-9,:+\ -]*$ ]]; if [[ -n "${{ inputs.apres }}" ]]; then sudo env SB=$SB P=b bash code/essai/lance.sh "" ${{ inputs.apres }}; fi
+      - name: Démarrage installé
+        if: always()
+        run: |
+          L=$(sudo losetup -Pf --show disque.img); sudo mkdir -p /mnt/e /mnt/b; sudo mount -o ro ${L}p1 /mnt/e; sudo mount -o ro ${L}p2 /mnt/b
+          { sudo find /mnt/e /mnt/b -maxdepth 5 -not -path '*/i386-pc/*' -not -path '*/fonts/*' -ls; for f in $(sudo find /mnt/e /mnt/b -name '*.cfg' -o -name grubenv -o -name '*.conf' -o -name '*.json'); do echo "=== $f"; sudo cat "$f"; done; } > vues/demarrage.txt 2>&1 || true
+          sudo umount /mnt/e /mnt/b; sudo losetup -d $L
+          sudo cp --sparse=always vars.fd vues/ || true; sudo zstd -q -3 -T0 disque.img -o disque.zst; sudo chmod a+r disque.zst vues/*; ls -la disque.zst
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: always()
         with: { name: essai-iso, path: vues, retention-days: 3 }
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: disque, path: disque.zst, retention-days: 1, compression-level: 0 }
   disque:
     name: Système installé
     if: inputs.disque != ''
