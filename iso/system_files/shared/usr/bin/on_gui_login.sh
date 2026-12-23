@@ -1,6 +1,6 @@
 #!/usr/bin/bash
 # Accueil de l'ISO FoxcyanOS.
-d() { yad --no-escape --on-top --center --title="FoxcyanOS" --window-icon=foxcyanos --image=foxcyanos --buttons-layout=center --text-align=center --width=560 "$@"; }
+d() { GTK_THEME=Adwaita:dark yad --no-escape --on-top --center --title="FoxcyanOS" --window-icon=foxcyanos --image=foxcyanos --buttons-layout=center --text-align=center --width=560 "$@"; }
 if [[ ! -d /sys/firmware/efi ]]; then
     d --button="Éteindre:0" --text="Ce PC a démarré en mode ancien (CSM ou Legacy).\n\nOuvre les réglages de la carte mère, active le mode UEFI, puis recommence."
     systemctl poweroff; exit 0
