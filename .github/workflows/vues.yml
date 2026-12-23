@@ -1,0 +1,15 @@
+name: Vues
+on:
+  workflow_dispatch:
+    inputs:
+      essai: { description: "Numéro de l'essai", required: true }
+jobs:
+  vues:
+    runs-on: ubuntu-latest
+    permissions: { contents: write, actions: read }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { run-id: "${{ inputs.essai }}", github-token: "${{ github.token }}", path: vues, pattern: "essai-*" }
+      - run: |
+          cd vues; git init -qb essais; git add -A; git -c user.name=Foxcyan -c user.email=noreply@foxcyan.fr commit -qm "Photos de l'essai ${{ inputs.essai }}"
+          git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" essais
