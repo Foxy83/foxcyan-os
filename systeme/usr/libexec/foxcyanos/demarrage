@@ -27,7 +27,7 @@ def entrees():
         for x in open(f, encoding="utf-8"):
             k, _, v = x.strip().partition(" ")
             if v: e[k] = (e[k] + " " + v.strip()) if k in ("options", "initrd") and k in e else v.strip()
-        if e.get("linux") and e.get("options"): l.append(e)
+        if e.get("linux") and e.get("options") and not any(x["linux"] == e["linux"] and x["options"] == e["options"] for x in l): l.append(e)
     def rang(e):
         try: return int(e.get("version", "0"))
         except ValueError: return 0
