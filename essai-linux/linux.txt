@@ -1,0 +1,133 @@
+=== gogo (windows,linux)
+code 0
+* 0 Programme Go [windows linux]
+  1 Programme Go outil [windows linux]
+› Installation de Go
+Téléchargement de Go depuis go.dev
+› Compilation pour Windows
+$ go build -trimpath -ldflags "-s -w" -o /home/runner/.cache/MyBuild/projets/02117b535f/sortie/gogo.exe ./.
+› Compilation pour Linux
+$ go build -trimpath -ldflags "-s -w" -o /home/runner/.cache/MyBuild/projets/02117b535f/sortie/gogo ./.
+✓ Terminé
+/home/runner/Downloads/MyBuild/gogo/gogo.exe 1653248 54b8ff5945ca061621894025d278f05af3a00618d2babeb61a5f739f5e99812c
+/home/runner/Downloads/MyBuild/gogo/gogo-linux 1507488 c6b5623227617fb0d5163dd910de1c01e17520aae772f317ffbfdf2eaa9e1fdd
+=== c1 (windows,linux)
+code 0
+* 0 Programme C [windows linux]
+› Installation de Zig (compilateur C et C++)
+Téléchargement de Zig (compilateur C et C++) depuis pypi.org
+› Compilation pour Windows
+$ zig cc -target x86_64-windows-gnu -O2 -s -I. -Iinclude -o /home/runner/.cache/MyBuild/projets/c41a1848fe/sortie/c1.exe aide.c main.c -lgdi32 -luser32 -lcomdlg32 -lole32 -lws2_32 -lwinmm
+› Compilation pour Linux
+$ zig cc -target x86_64-linux-gnu.2.28 -O2 -s -I. -Iinclude -o /home/runner/.cache/MyBuild/projets/c41a1848fe/sortie/c1 aide.c main.c -lm -lpthread
+✓ Terminé
+/home/runner/Downloads/MyBuild/c1/c1.exe 20480 bda83960f3f2aac3f8b6ac1c0f0c7b19a61ca3bbc5f02459ebed9777d13b8488
+/home/runner/Downloads/MyBuild/c1/c1-linux 3624 9bc8fcc719221bc475d15a5e3e425d3789bfa9e7c444bef4a420366262d8857c
+=== cpp2 (linux)
+code 0
+* 0 Programme deux.cpp [windows linux]
+  1 Programme un.cpp [windows linux]
+› Compilation pour Linux
+$ zig c++ -target x86_64-linux-gnu.2.28 -O2 -s -I. -Iinclude -o /home/runner/.cache/MyBuild/projets/0ba378a562/sortie/deux deux.cpp -lm -lpthread
+✓ Terminé
+/home/runner/Downloads/MyBuild/cpp2/deux-linux 507296 8d1a617f8f3ee5162287fec8c176ffaa0339ef460199956ffc3d85006715d20c
+=== cm (windows,linux)
+code 0
+-- Check for working C compiler: /home/runner/.cache/MyBuild/outils/zig/ziglang/zig - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (20.4s)
+-- Generating done (0.0s)
+-- Build files have been written to: /home/runner/.cache/MyBuild/projets/931c337b8d/cmake/b
+$ cmake --build /home/runner/.cache/MyBuild/projets/931c337b8d/cmake/b --parallel
+[1/4] Building C object CMakeFiles/l.dir/src/l.c.o
+[2/4] Linking C static library libl.a
+[3/4] Building CXX object CMakeFiles/jeu.dir/src/m.cpp.o
+[4/4] Linking CXX executable jeu
+✓ Terminé
+/home/runner/Downloads/MyBuild/cm/jeu.exe 337408 6f673665e53db9fbaa962e20fd6ad96af8358061b4cd45c2b0d073e16a8f0a80
+/home/runner/Downloads/MyBuild/cm/jeu-linux 2236448 5959915ddfc68e1846107168eed25de916d373d6b3221318eda1445163b1fbce
+=== rou (linux)
+code 0
+› Installation de Rust
+Téléchargement de Rust depuis static.rust-lang.org
+Installation de Rust dans le dossier de MyBuild, 1 à 3 minutes
+› Compilation pour Linux
+$ cargo build --release
+    Updating crates.io index
+     Locking 1 package to highest compatible version
+ Downloading crates ...
+  Downloaded itoa v1.0.19
+   Compiling itoa v1.0.19
+   Compiling rou v0.1.0 (/home/runner/.cache/MyBuild/projets/019728d6eb/code)
+    Finished `release` profile [optimized] target(s) in 0.28s
+✓ Terminé
+/home/runner/Downloads/MyBuild/rou/rou-linux 446960 95a9c5c40f820129326846c917afc891560255176e25ebd1073859d0c8705023
+=== net (windows,linux)
+code 0
+An issue was encountered verifying workloads. For more information, run "dotnet workload update".
+  Determining projects to restore...
+  Restored /home/runner/.cache/MyBuild/projets/83111a6677/code/net.csproj (in 2.98 sec).
+  net -> /home/runner/.cache/MyBuild/projets/83111a6677/code/bin/Release/net8.0/win-x64/net.dll
+  net -> /home/runner/.cache/MyBuild/projets/83111a6677/sortie/
+› Compilation pour Linux
+$ dotnet publish net.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:EnableWindowsTargeting=true -o /home/runner/.cache/MyBuild/projets/83111a6677/sortie
+  Determining projects to restore...
+  Restored /home/runner/.cache/MyBuild/projets/83111a6677/code/net.csproj (in 3.76 sec).
+  net -> /home/runner/.cache/MyBuild/projets/83111a6677/code/bin/Release/net8.0/linux-x64/net.dll
+  net -> /home/runner/.cache/MyBuild/projets/83111a6677/sortie/
+✓ Terminé
+/home/runner/Downloads/MyBuild/net/net.exe 67510125 f87e7b47f4ed3a351a976189511d887422b01589885fe56f809c9817c98e3e48
+/home/runner/Downloads/MyBuild/net/net-linux 66801566 3cffe81966cef05b180693c723e519886c6200866f3951f1d70d0f761d9e9504
+=== py (linux)
+code 0
+2738 INFO: checking PKG
+2738 INFO: Building PKG because PKG-00.toc is non existent
+2738 INFO: Building PKG (CArchive) py.pkg
+9479 INFO: Building PKG (CArchive) py.pkg completed successfully.
+9480 INFO: Bootloader /home/runner/.cache/MyBuild/projets/6a1a2c706a/venv/lib/python3.13/site-packages/PyInstaller/bootloader/Linux-64bit-intel/run
+9480 INFO: checking EXE
+9480 INFO: Building EXE because EXE-00.toc is non existent
+9480 INFO: Building EXE from EXE-00.toc
+9480 INFO: Copying bootloader EXE to /home/runner/.cache/MyBuild/projets/6a1a2c706a/sortie/py
+9480 INFO: Appending PKG archive to custom ELF section in EXE
+9557 INFO: Building EXE from EXE-00.toc completed successfully.
+9558 INFO: Build complete! The results are available in: /home/runner/.cache/MyBuild/projets/6a1a2c706a/sortie
+✓ Terminé
+/home/runner/Downloads/MyBuild/py/py-linux 14350768 0b2b900a0db6180449217a28cc00a07f5bf71f94e15404e6f60de6148a91d0fc
+=== nod (linux)
+code 0
+* 0 Application web à construire [windows linux android]
+› Installation de Node.js
+Téléchargement de Node.js depuis nodejs.org
+› Compilation pour Linux
+$ node /home/runner/.cache/MyBuild/outils/node/lib/node_modules/npm/bin/npm-cli.js install
+up to date in 168ms
+$ node /home/runner/.cache/MyBuild/outils/node/lib/node_modules/npm/bin/npm-cli.js run build
+> build
+> node b.js
+vois:  env: 36
+1 fichiers, titre « Nod »
+✓ Terminé
+/home/runner/Downloads/MyBuild/nod/nod-linux 7086612 c25002c4c8b05d986d4a154bb8eb3a3bc12101d76b112f2cd68f6afb6433c85f
+=== site (windows,linux,android)
+code 0
+* 0 Application web [windows linux android]
+› Compilation pour Windows
+5 fichiers, titre « Mon jeu & co »
+› Compilation pour Linux
+5 fichiers, titre « Mon jeu & co »
+› Compilation pour Android
+5 fichiers, titre « Mon jeu & co »
+✓ Terminé
+/home/runner/Downloads/MyBuild/site/site.exe 7524976 30c576b1f7436811010050984562e1b6b75ec0885c0a6865f4ff614d2b41efe2
+/home/runner/Downloads/MyBuild/site/site-linux 7115026 75bc0e68bf877774c7e248f8a7fc3ad841c00d53b7f4a51563f39079889fa906
+/home/runner/Downloads/MyBuild/site/site.apk 54247 37baa9e42cc33c348684f36a4395d92025efed1e5c5299503ddbaf22f5f483eb
+=== lancés
+gogo-linux : Bonjour Go 
+c1-linux : Bonjour C 4 1.41 
+deux-linux : Deux 
+jeu-linux : CMake 7 
+rou-linux : Bonjour Rust 42 
+net-linux : Bonjour NET 42 
+py-linux : Bonjour Python (3, 13) 

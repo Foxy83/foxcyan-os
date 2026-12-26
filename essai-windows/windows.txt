@@ -1,0 +1,133 @@
+=== gogo (windows,linux)
+code 0
+* 0 Programme Go [windows linux]
+  1 Programme Go outil [windows linux]
+› Installation de Go
+Téléchargement de Go depuis go.dev
+› Compilation pour Windows
+$ go.exe build -trimpath -ldflags "-s -w" -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\b401059605\sortie\gogo.exe ./.
+› Compilation pour Linux
+$ go.exe build -trimpath -ldflags "-s -w" -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\b401059605\sortie\gogo ./.
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\gogo\gogo.exe 1653248 2fc52139bd7c0734b54cfce2b34a5409ede9fe76d335ed5752e7b76ac55aee23
+C:\Users\runneradmin\Downloads\MyBuild\gogo\gogo-linux 1507488 c502e539cdb8c6671d901ed29fa758bca9e5687748278e658e60d25a8fb30380
+=== c1 (windows,linux)
+code 0
+* 0 Programme C [windows linux]
+› Installation de Zig (compilateur C et C++)
+Téléchargement de Zig (compilateur C et C++) depuis pypi.org
+› Compilation pour Windows
+$ zig.exe cc -target x86_64-windows-gnu -O2 -s -I. -Iinclude -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\1d89bf1f56\sortie\c1.exe aide.c main.c -lgdi32 -luser32 -lcomdlg32 -lole32 -lws2_32 -lwinmm
+› Compilation pour Linux
+$ zig.exe cc -target x86_64-linux-gnu.2.28 -O2 -s -I. -Iinclude -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\1d89bf1f56\sortie\c1 aide.c main.c -lm -lpthread
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\c1\c1.exe 20480 bda83960f3f2aac3f8b6ac1c0f0c7b19a61ca3bbc5f02459ebed9777d13b8488
+C:\Users\runneradmin\Downloads\MyBuild\c1\c1-linux 3624 9bc8fcc719221bc475d15a5e3e425d3789bfa9e7c444bef4a420366262d8857c
+=== cpp2 (windows)
+code 0
+* 0 Programme deux.cpp [windows linux]
+  1 Programme un.cpp [windows linux]
+› Compilation pour Windows
+$ zig.exe c++ -target x86_64-windows-gnu -O2 -s -I. -Iinclude -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\6093f01f39\sortie\deux.exe deux.cpp -lgdi32 -luser32 -lcomdlg32 -lole32 -lws2_32 -lwinmm
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\cpp2\deux.exe 535552 0ca6b39c51114eda095ff4b5413f9e13cca51c8f6fca75fd1efc50199a2ad0d4
+=== cm (windows,linux)
+code 0
+-- Check for working C compiler: C:/Users/runneradmin/AppData/Local/MyBuild/outils/zig/ziglang/zig.exe - skipped
+-- Detecting C compile features
+-- Detecting C compile features - done
+-- Configuring done (27.2s)
+-- Generating done (0.0s)
+-- Build files have been written to: C:/Users/runneradmin/AppData/Local/MyBuild/projets/bcc3b0733e/cmake/b
+$ cmake.exe --build C:\Users\runneradmin\AppData\Local\MyBuild\projets\bcc3b0733e\cmake\b --parallel
+[1/4] Building C object CMakeFiles/l.dir/src/l.c.o
+[2/4] Linking C static library libl.a
+[3/4] Building CXX object CMakeFiles/jeu.dir/src/m.cpp.o
+[4/4] Linking CXX executable jeu
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\cm\jeu.exe 337408 a1a3321f4c028229e42f6861a4cb3a76317976c9dd16f7401c73ffedeeaed099
+C:\Users\runneradmin\Downloads\MyBuild\cm\jeu-linux 1362400 0e42f6e562b5b8c387a95aff82a39e0416eec65b18d8ac751d155e83fe082972
+=== rou (windows)
+code 0
+› Installation de Rust
+Téléchargement de Rust depuis static.rust-lang.org
+Installation de Rust dans le dossier de MyBuild, 1 à 3 minutes
+› Compilation pour Windows
+$ cargo.exe build --release
+    Updating crates.io index
+     Locking 1 package to highest compatible version
+ Downloading crates ...
+  Downloaded itoa v1.0.19
+   Compiling itoa v1.0.19
+   Compiling rou v0.1.0 (C:\Users\runneradmin\AppData\Local\MyBuild\projets\58b728fae9\code)
+    Finished `release` profile [optimized] target(s) in 0.94s
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\rou\rou.exe 1237887 4299527dee8adc22ac46c1ad9227d7b7f4645f0b4d38832b3b729dc793fa83a1
+=== net (windows,linux)
+code 0
+$ dotnet.exe publish net.csproj -c Release -r win-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:EnableWindowsTargeting=true -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\sortie
+  Determining projects to restore...
+  Restored C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\code\net.csproj (in 13.43 sec).
+  net -> C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\code\bin\Release\net8.0\win-x64\net.dll
+  net -> C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\sortie\
+› Compilation pour Linux
+$ dotnet.exe publish net.csproj -c Release -r linux-x64 --self-contained true -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:DebugType=none -p:EnableWindowsTargeting=true -o C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\sortie
+  Determining projects to restore...
+  Restored C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\code\net.csproj (in 3.09 sec).
+  net -> C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\code\bin\Release\net8.0\linux-x64\net.dll
+  net -> C:\Users\runneradmin\AppData\Local\MyBuild\projets\020c2561c7\sortie\
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\net\net.exe 67510839 714ef7b898f596e4b8ad38ff90e3c7e1070b3c42d97031e735de40b11cb67f81
+C:\Users\runneradmin\Downloads\MyBuild\net\net-linux 66802311 181ef588dcdca9c82a0e49af4cb984781bf5906ee29c3417515ea475ae7c7a33
+=== py (windows)
+code 0
+6791 INFO: Bootloader C:\Users\runneradmin\AppData\Local\MyBuild\projets\655da0a6e6\venv\Lib\site-packages\PyInstaller\bootloader\Windows-64bit-intel\run.exe
+6791 INFO: checking EXE
+6791 INFO: Building EXE because EXE-00.toc is non existent
+6791 INFO: Building EXE from EXE-00.toc
+6791 INFO: Copying bootloader EXE to C:\Users\runneradmin\AppData\Local\MyBuild\projets\655da0a6e6\sortie\py.exe
+6795 INFO: Copying icon to EXE
+6798 INFO: Copying 0 resources to EXE
+6798 INFO: Embedding manifest in EXE
+6802 INFO: Appending PKG archive to EXE
+6806 INFO: Fixing EXE headers
+6866 INFO: Building EXE from EXE-00.toc completed successfully.
+6867 INFO: Build complete! The results are available in: C:\Users\runneradmin\AppData\Local\MyBuild\projets\655da0a6e6\sortie
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\py\py.exe 7042664 e6af16cd363b1fbe1df30dc6f50025119b67cda5f134f7a2ed1907da054054d6
+=== nod (windows)
+code 0
+* 0 Application web à construire [windows linux android]
+› Installation de Node.js
+Téléchargement de Node.js depuis nodejs.org
+› Compilation pour Windows
+$ node.exe C:\Users\runneradmin\AppData\Local\MyBuild\outils\node\node_modules\npm\bin\npm-cli.js install
+up to date in 338ms
+$ node.exe C:\Users\runneradmin\AppData\Local\MyBuild\outils\node\node_modules\npm\bin\npm-cli.js run build
+> build
+> node b.js
+vois: ENOENT env: 51
+1 fichiers, titre « Nod »
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\nod\nod.exe 7496562 66bac072c81ff75c8fc2ee2a015efd723c4fe39dee627cc1b1b18139769fbff5
+=== site (windows,linux,android)
+code 0
+* 0 Application web [windows linux android]
+› Compilation pour Windows
+5 fichiers, titre « Mon jeu & co »
+› Compilation pour Linux
+5 fichiers, titre « Mon jeu & co »
+› Compilation pour Android
+5 fichiers, titre « Mon jeu & co »
+✓ Terminé
+C:\Users\runneradmin\Downloads\MyBuild\site\site.exe 7524979 3a2e194b465c420952a629accec3a52a7984de6f9fd9cc770d998aca2f9f04e2
+C:\Users\runneradmin\Downloads\MyBuild\site\site-linux 7115029 dea3969be05c25415200b0925ba98824fe5b10ad4078bb18ab94434b9575281f
+C:\Users\runneradmin\Downloads\MyBuild\site\site.apk 54255 0a73b5560cc8b2218742bef19d9611ab64698ec5783a711b428f325fc09e069c
+=== lancés
+gogo.exe : Bonjour Go 
+c1.exe : Bonjour C 4 1.41  
+deux.exe : Deux  
+jeu.exe : CMake 7  
+rou.exe : Bonjour Rust 42 
+net.exe : Bonjour NET 42  
+py.exe : Bonjour Python (3, 13)  

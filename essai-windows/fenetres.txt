@@ -1,0 +1,26 @@
+fenetre: 1
+fermee seule: True
+mybuild ouvert: True
+
+OriginalFilename  : 
+FileDescription   : MyBuild, compile les projets MyGit
+ProductName       : MyBuild
+Comments          : 
+CompanyName       : Foxcyan
+FileName          : D:\a\foxcyan-os\foxcyan-os\prog\MyBuild.exe
+FileVersion       : 1.0.0
+ProductVersion    : 
+IsDebug           : False
+IsPatched         : False
+IsPreRelease      : False
+IsPrivateBuild    : False
+IsSpecialBuild    : False
+Language          : French (France)
+LegalCopyright    : 
+LegalTrademarks   : 
+PrivateBuild      : 
+SpecialBuild      : 
+FileVersionRaw    : 1.0.0.0
+ProductVersionRaw : 1.0.0.0
+
+defender: Scan starting... Scan finished. Scanning D:\a\foxcyan-os\foxcyan-os\prog\MyBuild.exe found no threats.
