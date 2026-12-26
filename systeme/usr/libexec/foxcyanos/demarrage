@@ -13,6 +13,13 @@ D = GRUB + "/grub2"; ENV = D + "/grubenv"; PERSO = D + "/custom.cfg"; MARQUE = "
 CLE = "/usr/share/foxcyanos/secureboot.der"
 SANS = "foxcyan.sansechec=1 nomodeset module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nouveau systemd.mask=foxcyanos-materiel.service systemd.mask=uupd.timer"
 
+def ecrit():
+    """/boot est en lecture seule sur certaines installations : on l'ouvre pour ce programme seulement, dans son propre espace."""
+    if os.geteuid() or not os.path.isdir(D) or not os.statvfs(GRUB).f_flag & os.ST_RDONLY: return
+    if os.environ.get("FOXCYANOS_OUVERT"): sys.exit("/boot reste en lecture seule")
+    os.environ["FOXCYANOS_OUVERT"] = "1"
+    os.execv("/usr/bin/unshare", ["unshare", "--mount", "--propagation", "private", "/bin/sh", "-c", 'mount -o remount,rw /boot 2>/dev/null; [ -w /boot/grub2 ] || mount -o remount,bind,rw /boot; exec "$@"', "sh", os.path.abspath(__file__), *sys.argv[1:]])
+
 def entrees():
     l = []
     for f in glob.glob(GRUB + "/loader/entries/*.conf"):
@@ -74,7 +81,11 @@ def cle():
     menu()
 
 a = sys.argv[1] if len(sys.argv) == 2 else ""
-if a == "menu": menu()
+if a in ("menu", "sansechec", "choix", "cle", "veille", "bon"): ecrit()
+if a == "menu":
+    menu()
+    # la demande vaut pour une seule fois : GRUB ne sait pas toujours l'effacer lui-même (disque en Btrfs)
+    if "foxcyan.sansechec=1" in open("/proc/cmdline").read().split() and not os.geteuid(): note("unset", "foxcyan_mode")
 elif a == "sansechec": menu(); note("set", "foxcyan_mode=sansechec")
 elif a == "choix": note("set", "menu_show_once_timeout=30")
 elif a == "cle": cle()
