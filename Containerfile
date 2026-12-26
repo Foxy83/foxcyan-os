@@ -4,7 +4,12 @@ FROM scratch AS ctx
 COPY fabrique /fabrique
 COPY systeme /systeme
 
+FROM docker.io/library/golang:1.24-bookworm AS mybuild
+COPY mybuild /mybuild
+RUN apt-get update -qq && apt-get install -yqq python3-pip >/dev/null && pip install --break-system-packages -q ziglang==0.14.1 && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/fabrique.sh
+
 FROM ${BASE}
+COPY --from=mybuild --chmod=755 /mybuild/sortie/mybuild /usr/bin/mybuild
 ARG EDITION="foxcyanos"
 ARG REGISTRE="ghcr.io/foxy83"
 ARG VERSION="0.4"

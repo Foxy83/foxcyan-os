@@ -1,0 +1,10 @@
+[Desktop Entry]
+Type=Application
+Name=MyBuild
+GenericName=Compilateur
+Comment=Compile un projet MyGit sur cet ordinateur
+Exec=/usr/bin/mybuild %u
+Icon=fr.foxcyan.MyBuild
+Terminal=false
+Categories=Development;
+MimeType=x-scheme-handler/mybuild;

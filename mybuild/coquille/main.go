@@ -31,7 +31,13 @@ func main() {
 	}
 	l := map[string]*zip.File{}
 	var m fiche
+	var ic []byte
 	for _, f := range z.File {
+		if f.Name == "icone.png" {
+			r, _ := f.Open()
+			ic, _ = io.ReadAll(r)
+			r.Close()
+		}
 		if n, ok := strings.CutPrefix(f.Name, "www/"); ok {
 			l[n] = f
 		} else if f.Name == "mybuild.json" {
@@ -92,6 +98,10 @@ func main() {
 		case "/__mybuild/id":
 			io.WriteString(w, m.Id)
 			return
+		case "/__mybuild/icone.png":
+			w.Header().Set("Content-Type", "image/png")
+			w.Write(ic)
+			return
 		case "/__mybuild/vie.js":
 			w.Header().Set("Content-Type", "text/javascript")
 			io.WriteString(w, "new EventSource('/__mybuild/vie');")
@@ -151,6 +161,9 @@ func main() {
 		if strings.HasPrefix(t, "text/html") {
 			s := string(b)
 			v := `<script src="/__mybuild/vie.js"></script>`
+			if !strings.Contains(s, "rel=\"icon") && !strings.Contains(s, "rel=icon") && !strings.Contains(s, "shortcut icon") {
+				v += `<link rel="icon" href="/__mybuild/icone.png">`
+			}
 			if i := max(strings.LastIndex(s, "</body>"), strings.LastIndex(s, "</BODY>")); i >= 0 {
 				s = s[:i] + v + s[i:]
 			} else {

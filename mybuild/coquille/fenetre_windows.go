@@ -14,7 +14,7 @@ func fenetre(u, id string) {
 		p := filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`)
 		if _, err := os.Stat(p); d != "" && err == nil {
 			prof := filepath.Join(os.Getenv("LOCALAPPDATA"), "MyBuild-applications", propre.ReplaceAllString(id, "_"))
-			if exec.Command(p, "--app="+u, "--user-data-dir="+prof, "--no-first-run", "--no-default-browser-check", "--window-size=1200,800").Start() == nil {
+			if exec.Command(p, "--app="+u, "--user-data-dir="+prof, "--no-first-run", "--disable-features=Translate", "--no-default-browser-check", "--window-size=1200,800").Start() == nil {
 				return
 			}
 		}

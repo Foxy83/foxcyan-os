@@ -3,7 +3,7 @@ on:
   workflow_dispatch:
   push:
     branches: [main]
-    paths: ["Containerfile", "fabrique/**", "systeme/**", "VERSION"]
+    paths: ["Containerfile", "fabrique/**", "systeme/**", "mybuild/**", "VERSION"]
   schedule:
     - cron: "20 4 * * 3" # chaque mercredi : dernières mises à jour de la base et de MySurf
 concurrency:
