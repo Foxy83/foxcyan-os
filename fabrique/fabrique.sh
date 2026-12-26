@@ -82,7 +82,12 @@ kwriteconfig6 --file /etc/xdg/kcminputrc --group Keyboard --key NumLock 0
 gabarit=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js
 { cat /usr/share/foxcyanos/barre.js; echo 'barre(new Panel);'; } > "$gabarit"
 maj=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates; rm -f "$maj/bazzite-pins.js"
-cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxcyanos-04.js"; ls "$maj"
+cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxcyanos-04.js"
+cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcyanos-05.js"; ls "$maj"
+# le centre de notifications de FoxcyanOS prend la place de celui d'origine : deux à la fois afficheraient tout en double
+rm /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
+for m in taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
+for f in fr.foxcyan.barre fr.foxcyan.notifs; do test -f "/usr/share/plasma/plasmoids/$f/contents/ui/main.qml"; done
 
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
 rm -f /etc/skel/.config/autostart/{bazzite-portal,steam}.desktop /etc/xdg/autostart/bazzite-announcement.desktop /etc/profile.d/verify_motd.sh /usr/share/fish/vendor_conf.d/bazzite-verify-image.fish

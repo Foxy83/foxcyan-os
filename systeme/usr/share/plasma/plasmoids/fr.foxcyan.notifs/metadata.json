@@ -1,0 +1,6 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": { "Id": "fr.foxcyan.notifs", "Name": "Centre de notifications", "Description": "Les notifications de FoxcyanOS, à l’écran et dans un volet", "Icon": "notifications", "Category": "System Information", "License": "MPL-2.0", "Version": "1.0", "Authors": [{ "Name": "Foxcyan" }] },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-Provides": ["org.kde.plasma.notifications"]
+}

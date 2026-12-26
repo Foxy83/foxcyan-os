@@ -1,0 +1,6 @@
+{
+  "KPackageStructure": "Plasma/Applet",
+  "KPlugin": { "Id": "fr.foxcyan.barre", "Name": "Barre d’applications", "Description": "Les applications épinglées et ouvertes, avec des animations", "Icon": "preferences-system-windows", "Category": "Windows and Tasks", "License": "MPL-2.0", "Version": "1.0", "Authors": [{ "Name": "Foxcyan" }] },
+  "X-Plasma-API-Minimum-Version": "6.0",
+  "X-Plasma-Provides": ["org.kde.plasma.multitasking"]
+}

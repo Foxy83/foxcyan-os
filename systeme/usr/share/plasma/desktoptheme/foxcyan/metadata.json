@@ -1,0 +1,1 @@
+{ "KPlugin": { "Id": "foxcyan", "Name": "Foxcyan", "Description": "Cyan sombre en dégradé, pour FoxcyanOS", "License": "GPL-3.0", "Version": "0.5", "Authors": [ { "Name": "Foxcyan" } ] }, "X-Plasma-API-Minimum-Version": "6.0" }
