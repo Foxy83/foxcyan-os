@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MySpeed
+GenericName=Test de débit
+Comment=Mesure ta connexion
+Exec=/usr/bin/mysurf --appli debit
+Icon=fr.foxcyan.debit
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.debit
+Categories=Network;
+Keywords=débit;internet;speedtest;

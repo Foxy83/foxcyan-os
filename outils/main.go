@@ -185,6 +185,8 @@ func repond(d Demande) (r any, err error) {
 		return true, tue(d.Pid, d.Force)
 	case "lecteurs":
 		return lecteurs(), nil
+	case "vignette":
+		return vignette(d.K, d.Pid)
 	case "corbeille":
 		return true, corbeille(d.L)
 	case "demarrage":

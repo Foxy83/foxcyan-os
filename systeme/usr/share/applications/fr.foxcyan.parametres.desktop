@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Paramètres
+GenericName=Réglages de FoxcyanOS
+Comment=Écran, son, réseau, comptes et mises à jour
+Exec=/usr/bin/mysurf --appli parametres
+Icon=fr.foxcyan.parametres
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.parametres
+Categories=Settings;System;
+Keywords=réglages;configuration;settings;

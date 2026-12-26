@@ -7,7 +7,7 @@ COPY systeme /systeme
 FROM ${BASE}
 ARG EDITION="foxcyanos"
 ARG REGISTRE="ghcr.io/foxy83"
-ARG VERSION="0.3"
+ARG VERSION="0.4"
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MyChroma
+GenericName=Lumières
+Comment=Les lumières de ton matériel
+Exec=/usr/bin/mysurf --appli chroma
+Icon=fr.foxcyan.chroma
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.chroma
+Categories=Settings;HardwareSettings;
+Keywords=rgb;lumière;clavier;souris;

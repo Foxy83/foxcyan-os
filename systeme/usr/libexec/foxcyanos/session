@@ -1,0 +1,10 @@
+#!/bin/sh
+# À l'ouverture de la session : Steam en français dès sa première ouverture, puis les lumières choisies dans MyChroma.
+case "${LANG:-}" in fr*)
+  if [ ! -e "$HOME/.steam" ]; then
+    mkdir -p "$HOME/.steam"
+    printf '"Registry"\n{\n\t"HKCU"\n\t{\n\t\t"Software"\n\t\t{\n\t\t\t"Valve"\n\t\t\t{\n\t\t\t\t"Steam"\n\t\t\t\t{\n\t\t\t\t\t"language"\t\t"french"\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$HOME/.steam/registry.vdf"
+  fi ;;
+esac
+o="$HOME/.local/opt/mysurf/outils/mysurf-outils"; [ -x "$o" ] || o=/usr/share/foxcyanos/mysurf/outils/mysurf-outils
+[ -x "$o" ] && exec "$o" chroma

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Gestionnaire des tâches
+GenericName=Processus et performances
+Comment=Processus, performances et démarrage
+Exec=/usr/bin/mysurf --appli taches
+Icon=fr.foxcyan.taches
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.taches
+Categories=System;Monitor;
+Keywords=processus;performances;taskmgr;

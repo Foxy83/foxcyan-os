@@ -1,0 +1,25 @@
+#!/usr/bin/env bash
+# Ouvre un programme Windows (.exe, .msi). Tous partagent le même faux disque C:, dans ~/Jeux/Windows.
+set -u
+f=$(realpath -- "${1:?}") || exit 1
+rate() { kdialog --title "FoxcyanOS" --icon foxcyanos --error "$1"; exit 1; }
+[[ -f "$f" ]] || rate "Ce fichier n’existe plus."
+export WINEPREFIX="$HOME/Jeux/Windows" GAMEID=umu-default STORE=none PROTONPATH="${PROTONPATH:-GE-Proton}" PROTON_VERB=waitforexitandrun
+journal="${XDG_CACHE_HOME:-$HOME/.cache}/foxcyanos/windows.log"; mkdir -p "$(dirname "$journal")" "$WINEPREFIX"
+neuf=; [[ -e "$WINEPREFIX/system.reg" ]] || neuf=1
+if [[ -n "$neuf" ]]; then
+  libre=$(df -Pk "$HOME" | awk 'NR==2{print int($4/1048576)}')
+  ((libre >= 5)) || rate "Il faut 5 Go libres pour préparer les programmes Windows. Il en reste $libre Go."
+  curl -fsI --max-time 8 https://github.com >/dev/null || rate "Le premier lancement a besoin d’Internet. Vérifie ta connexion, puis réessaie."
+fi
+command -v umu-run >/dev/null || rate "Il manque umu, l’outil qui lance les programmes Windows. Mets FoxcyanOS à jour, puis réessaie."
+if [[ -n "$neuf" ]]; then notify-send -a FoxcyanOS -i foxcyanos -t 60000 "Préparation de $(basename "$f")" "La première fois, FoxcyanOS télécharge de quoi lancer les programmes Windows. Compte quelques minutes."
+else notify-send -a FoxcyanOS -i foxcyanos -t 4000 "Ouverture de $(basename "$f")"; fi
+cd "$(dirname "$f")" || exit 1
+d=$SECONDS
+case "${f,,}" in *.msi) umu-run msiexec /i "$f" ;; *) umu-run "$f" ;; esac >"$journal" 2>&1; r=$?
+# un programme qui rend un code d'erreur après un moment a bien tourné : seul un arrêt immédiat est signalé
+if ((r != 0 && SECONDS - d < 25)); then
+  if ! lspci 2>/dev/null | grep -Eiq '(vga|3d|display).*(nvidia|amd|ati|intel)'; then rate "Ce programme ne s’est pas lancé. Dans un PC virtuel, la carte graphique ne suffit pas toujours : essaie sur un vrai PC."; fi
+  rate "Ce programme ne s’est pas lancé. Les détails sont dans $journal"
+fi

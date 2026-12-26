@@ -1,0 +1,6 @@
+[Desktop Entry]
+Type=Application
+Name=FoxcyanOS
+Exec=/usr/libexec/foxcyanos/session
+NoDisplay=true
+X-KDE-autostart-phase=2

@@ -1,0 +1,13 @@
+[Desktop Entry]
+Type=Application
+Name=MyFiles
+GenericName=Explorateur de fichiers
+Comment=Tes fichiers et ton MyDrive
+Exec=/usr/bin/mysurf --appli fichiers %f
+Icon=fr.foxcyan.fichiers
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.fichiers
+Categories=System;FileManager;
+MimeType=inode/directory;
+Keywords=fichiers;dossiers;explorateur;

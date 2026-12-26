@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MySensor
+GenericName=Panneau de capteurs
+Comment=Ton panneau de capteurs
+Exec=/usr/bin/mysurf --appli capteurs
+Icon=fr.foxcyan.capteurs
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.capteurs
+Categories=System;Monitor;
+Keywords=température;capteurs;

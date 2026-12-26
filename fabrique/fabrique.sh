@@ -4,7 +4,7 @@ set -euxo pipefail
 : "${EDITION:?}" "${REGISTRE:?}" "${VERSION:?}"
 
 cp -a /ctx/systeme/. /
-chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/*
+chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/*
 chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.maj.policy /usr/share/polkit-1/rules.d/60-foxcyanos-maj.rules
 
 # ---- MySurf, seul navigateur du système. L'archive est vérifiée avant d'être posée. ----
@@ -13,13 +13,23 @@ url=$(jq -er .lin.url /tmp/maj.json); [[ "$url" == https://surf.foxcyan.fr/* ]]
 curl -fsSL --retry 5 --retry-all-errors "$url" -o /tmp/mysurf.tar.xz
 echo "$(jq -er .lin.sha256 /tmp/maj.json)  /tmp/mysurf.tar.xz" | sha256sum -c -
 tar -xJf /tmp/mysurf.tar.xz -C /usr/share/foxcyanos --no-same-owner
-test -x /usr/share/foxcyanos/mysurf/mysurf-bin && test -f /usr/share/foxcyanos/mysurf/installer.sh
+test -x /usr/share/foxcyanos/mysurf/mysurf-bin && test -f /usr/share/foxcyanos/mysurf/installer.sh && test -x /usr/share/foxcyanos/mysurf/outils/mysurf-outils
 for t in 16 32 48 64 128 256; do install -Dm644 "/usr/share/foxcyanos/mysurf/icones/$t.png" "/usr/share/icons/hicolor/${t}x${t}/apps/mysurf.png"; done
 if rpm -q firefox; then dnf5 -y remove firefox firefox-langpacks; fi
 rm -f /usr/share/applications/{org.mozilla.firefox,firefox}.desktop
 for x in x-scheme-handler/http x-scheme-handler/https text/html application/xhtml+xml; do
   kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$x" mysurf.desktop
 done
+
+# ---- MyFiles, Paramètres et les programmes Windows ----
+kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key inode/directory fr.foxcyan.fichiers.desktop
+for x in application/x-ms-dos-executable application/x-msdos-program application/vnd.microsoft.portable-executable application/x-msdownload application/x-msi application/x-ms-installer application/x-dosexec; do
+  kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$x" fr.foxcyan.windows.desktop
+done
+for f in systemsettings org.kde.dolphin org.kde.plasma-systemmonitor; do [[ -f /usr/share/applications/$f.desktop ]] && kwriteconfig6 --file "/usr/share/applications/$f.desktop" --group "Desktop Entry" --key NoDisplay true; done
+command -v umu-run || dnf5 -y install umu-launcher || true
+command -v umu-run
+for x in kdialog notify-send lspci; do command -v "$x"; done
 
 # ---- identité ----
 sed -i -E \
@@ -59,17 +69,31 @@ k() { kwriteconfig6 --file /etc/xdg/kdeglobals "$@"; }
 k --group KDE --key LookAndFeelPackage fr.foxcyan.os.desktop; k --group KDE --key widgetStyle Breeze
 k --group General --key ColorScheme Foxcyan; k --group General --key AccentColor 0,229,255; k --group General --key BrowserApplication mysurf.desktop
 k --group Icons --key Theme breeze-dark
+# bords et boutons de fenêtre
+moteur=$(find /usr/lib64/qt6/plugins -name 'org.kde.kwin.aurorae*.so' -printf '%f\n' | sort | tail -1)
+[[ -n "$moteur" ]] || { dnf5 -y install aurorae; moteur=$(find /usr/lib64/qt6/plugins -name 'org.kde.kwin.aurorae*.so' -printf '%f\n' | sort | tail -1); }
+echo "FOXCYAN bords : $moteur"; [[ -n "$moteur" ]]
+sed -i "s/^library=.*/library=${moteur%.so}/" /usr/share/plasma/look-and-feel/fr.foxcyan.os.desktop/contents/defaults
+kw() { kwriteconfig6 --file /etc/xdg/kwinrc --group org.kde.kdecoration2 "$@"; }
+kw --key library "${moteur%.so}"; kw --key theme __aurorae__svg__Foxcyan; kw --key ButtonsOnLeft M; kw --key ButtonsOnRight IAX; kw --key BorderSizeAuto false; kw --key BorderSize Normal
 # Verr. Num. allumé dès l'écran de connexion (0 : allumé)
 kwriteconfig6 --file /etc/xdg/kcminputrc --group Keyboard --key NumLock 0
-# barre des tâches : le renard, MySurf, Steam, les fichiers
+# barre des tâches : menu et applis au centre
 gabarit=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js
-sed -i '/^const allPanels/,$d' "$gabarit"; cat /usr/share/foxcyanos/barre.js >> "$gabarit"
-cp /usr/share/foxcyanos/barre.js /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/bazzite-pins.js
+{ cat /usr/share/foxcyanos/barre.js; echo 'barre(new Panel);'; } > "$gabarit"
+maj=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates; rm -f "$maj/bazzite-pins.js"
+cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxcyanos-04.js"; ls "$maj"
 
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
 rm -f /etc/skel/.config/autostart/{bazzite-portal,steam}.desktop /etc/xdg/autostart/bazzite-announcement.desktop /etc/profile.d/verify_motd.sh /usr/share/fish/vendor_conf.d/bazzite-verify-image.fish
 mkdir -p /etc/skel/.config; touch /etc/skel/.config/no-show-user-motd
 for f in /usr/share/applications/*{yafti,bazzite-documentation,bazzite-steam-bpm}*.desktop; do [[ -f "$f" ]] && kwriteconfig6 --file "$f" --group "Desktop Entry" --key NoDisplay true; done
+
+# ---- tout en français par défaut ----
+printf 'LANG=fr_FR.UTF-8\n' > /etc/locale.conf
+locale -a | grep -qi '^fr_FR' || dnf5 -y install glibc-langpack-fr
+grep -rIl -i 'preparing system' /usr/libexec /usr/bin /usr/lib/systemd /usr/share/ublue-os 2>/dev/null | while read -r f; do echo "FOXCYAN message : $f"; sed -i -E 's/[Pp]reparing [Ss]ystem/Préparation du système/g' "$f"; done
+grep -rIn 'plymouth .*--text\|plymouth display-message\|plymouth message' /usr/libexec /usr/bin /usr/lib/systemd 2>/dev/null | cut -c1-200 | sed 's/^/FOXCYAN plymouth : /' || true
 
 # ---- services ----
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service
@@ -90,6 +114,7 @@ chmod 0600 "/usr/lib/modules/$noyau/initramfs.img"
 lsinitrd "/usr/lib/modules/$noyau/initramfs.img" > /tmp/initrd.txt; grep -q 'plymouth/themes/foxcyan' /tmp/initrd.txt; grep -q 'ostree-prepare-root' /tmp/initrd.txt
 
 # ---- contrôles ----
+test -f /usr/share/plasma/plasmoids/fr.foxcyan.demarrer/metadata.json; test -d /usr/lib64/qt6/qml/org/kde/plasma/private/kicker; test -d /usr/lib64/qt6/qml/org/kde/plasma/private/sessions
 grep -q '^NAME="FoxcyanOS"' /usr/lib/os-release; rpm -q steam lutris; command -v gamescope; ! rpm -q firefox; test -f /usr/share/applications/steam.desktop
 rmdir "$(realpath -m /root)" || true
 rm -rf /var/lib/dnf /var/lib/rpm-state /tmp/* || true

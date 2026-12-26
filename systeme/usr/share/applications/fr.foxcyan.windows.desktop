@@ -1,0 +1,9 @@
+[Desktop Entry]
+Type=Application
+Name=Ouvrir un programme Windows
+Comment=Lance un fichier .exe ou .msi
+Exec=/usr/bin/foxcyanos-exe %f
+Icon=application-x-ms-dos-executable
+Terminal=false
+NoDisplay=true
+MimeType=application/x-ms-dos-executable;application/x-msdos-program;application/vnd.microsoft.portable-executable;application/x-msdownload;application/x-msi;application/x-ms-installer;application/x-dosexec;

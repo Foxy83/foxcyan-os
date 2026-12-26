@@ -20,6 +20,14 @@ if [ -n "$(jq -r '.photo // ""' "$f")" ]; then
   jq -r .photo "$f" | base64 -d > "$a/icons/$n" && chmod 0644 "$a/icons/$n"
   printf '[User]\nIcon=/var/lib/AccountsService/icons/%s\nSystemAccount=false\n' "$n" > "$a/users/$n"; chmod 0600 "$a/users/$n"
 fi
+# MySurf s'ouvre déjà connecté : le jeton de ce PC, lisible par son seul propriétaire
+if jq -e '(.appareil // "") | test("^[0-9a-f]{64}$")' "$f" >/dev/null; then
+  u=$(awk -F: -v n="$n" '$1==n{print $3}' "$r/etc/passwd"); g=$(awk -F: -v n="$n" '$1==n{print $4}' "$r/etc/passwd"); h="$r/var/home/$n"
+  if [ -n "$u" ] && [ -d "$h" ] && [ ! -L "$h" ]; then
+    for d in .config .config/foxcyan; do [ -d "$h/$d" ] || install -d -m 0700 -o "$u" -g "$g" "$h/$d"; done
+    jq -c '{jeton:.appareil}' "$f" > "$h/.config/foxcyan/appareil.json"; chmod 0600 "$h/.config/foxcyan/appareil.json"; chown "$u:$g" "$h/.config/foxcyan/appareil.json"
+  fi
+fi
 jq -c '{pseudo,nom,mail,pc}' "$f" > "$r/var/lib/foxcyanos/id.json"; chmod 0644 "$r/var/lib/foxcyanos/id.json"
 rm -f "$f"
 %end

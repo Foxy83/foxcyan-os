@@ -18,10 +18,10 @@ async function demande(d) {
     let t; try { t = await cockpit.spawn(["curl", "-sS", "--proto", "=https", "--max-time", "25", "-H", "Content-Type: application/json", "-H", "X-Foxcyan-Installation: 1", "--data-binary", "@-", API], { err: "message" }).input(JSON.stringify(d)); } catch (e) { throw new Error(dit("Pas d’internet pour le moment. Branche un câble, ou choisis ton Wi-Fi en bas à droite de l’écran, puis réessaie.", "No internet right now. Plug in a cable or pick your Wi-Fi at the bottom right, then try again.")); }
     let j; try { j = JSON.parse(t); } catch (e) { throw new Error(dit("Foxcyan ID ne répond pas. Réessaie dans un instant.", "Foxcyan ID is not answering. Try again in a moment.")); } if (!j.ok) throw new Error(j.message); return j;
 }
-async function entre(d) { pret(await demande(d), d.mdp); } // le compte est vérifié en ligne
+async function entre(d) { pret(await demande({ ...d, appareil: "1" }), d.mdp); } // le compte est vérifié en ligne
 function pret(j, mdp) { // le compte du PC prend le nom du Foxcyan ID et le mot de passe donné
     const n = nomPC(j.pseudo); finQR(); E.qr = null; E.moi = { ...j, pc: n }; pose(A + "-full-name", j.nom.replace(/:/g, "")); pose(A + "-user-name", n); pose(A + "-password-field", mdp); pose(A + "-password-confirm-field", mdp);
-    cockpit.file("/run/foxcyan-id.json", { superuser: "try" }).replace(JSON.stringify({ pseudo: j.pseudo, nom: j.nom, mail: j.mail, pc: n, photo: j.photo || "" })).catch(() => {}); dessine();
+    cockpit.file("/run/foxcyan-id.json", { superuser: "try" }).replace(JSON.stringify({ pseudo: j.pseudo, nom: j.nom, mail: j.mail, pc: n, photo: j.photo || "", appareil: j.appareil || "" })).catch(() => {}); dessine();
 }
 /* QR code : le téléphone déjà connecté valide, puis on choisit le mot de passe du PC (celui du compte ne passe jamais par le téléphone) */
 let Q = null; const finQR = () => { if (Q) clearTimeout(Q.t); Q = null; };
@@ -38,7 +38,7 @@ function carteQR() {
         let j; try { j = await demande({ a: "qr" }); } catch (e) { if (Q === q) dis(e.message, true); return; } if (Q !== q) return; c.className = "c"; c.append(dessinQR(j.url)); const fin = Date.now() + j.ttl * 1000;
         const voit = async () => {
             if (Q !== q) return; if (!z.isConnected) { finQR(); return; } if (Date.now() > fin) { if (tours++ < 5) lance(); else dis(dit("Le code a expiré.", "The code has expired."), true); return; }
-            let r; try { r = await demande({ a: "qretat", jeton: j.jeton }); } catch (e) { r = {}; } if (Q !== q) return;
+            let r; try { r = await demande({ a: "qretat", jeton: j.jeton, appareil: "1" }); } catch (e) { r = {}; } if (Q !== q) return;
             if (r.pseudo) { finQR(); E.qr = r; dessine(); return; } if (r.etat === "non") { dis(dit("Refusé sur le téléphone.", "Declined on the phone."), true); return; } if (r.etat === "expire") { lance(); return; }
             if (r.etat === "lu") { c.classList.add("off"); t.textContent = dit("Salut " + r.nom + " ! Valide sur ton téléphone.", "Hi " + r.nom + "! Confirm on your phone."); } q.t = setTimeout(voit, 2000);
         }; q.t = setTimeout(voit, 2000);
