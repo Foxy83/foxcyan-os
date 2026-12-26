@@ -1,0 +1,11 @@
+<!doctype html><html lang="fr"><meta charset="utf-8"><meta name="viewport" content="width=device-width,initial-scale=1"><title>MyBuild</title><link rel="icon" href="/icone.png"><link rel="stylesheet" href="/ui.css">
+<header><img src="/icone.png" alt=""><b>MyBuild</b><span id="ver"></span><button id="menu" hidden>Ajouter au menu</button><button id="quitte">Quitter</button></header>
+<main>
+<section id="accueil"><h1>Compile un projet MyGit</h1><p>Colle le lien du dépôt. Tout se passe sur cet ordinateur.</p>
+<form id="f"><input id="lien" aria-label="Lien du dépôt MyGit" placeholder="https://git.foxcyan.fr/pseudo/projet" autocomplete="off" spellcheck="false"><button class="p">Ouvrir</button></form>
+<label id="zip"><input type="file" accept=".zip"><span>Dépôt privé ? Choisis ou dépose son fichier ZIP</span></label></section>
+<section id="projet" hidden></section>
+<section id="cours" hidden><div class="t"><h2 id="etape"></h2><button id="stop">Arrêter</button></div><progress id="barre"></progress></section>
+<section id="fini" hidden></section>
+<details id="jd" hidden><summary>Journal</summary><pre id="journal" tabindex="0"></pre></details>
+</main><p id="dit" role="status"></p><dialog id="dlg"></dialog><script src="/ui.js"></script></html>

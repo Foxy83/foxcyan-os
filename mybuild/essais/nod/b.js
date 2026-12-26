@@ -1,0 +1,2 @@
+const f=require("fs");let h="?";try{h=f.readdirSync(process.env.VRAI||"/root").join()}catch(e){h=e.code}
+console.log("vois:",h,"env:",Object.keys(process.env).length);f.mkdirSync("dist",{recursive:true});f.writeFileSync("dist/index.html","<title>Nod</title><p>ok</p>");

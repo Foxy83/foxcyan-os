@@ -1,0 +1,54 @@
+name: MyBuild
+on: { workflow_dispatch: }
+permissions: { contents: read }
+jobs:
+  linux:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - name: Coquille Android
+        run: |
+          A=$ANDROID_HOME/platforms/$(ls $ANDROID_HOME/platforms | grep -E '^android-3[4-9]$' | sort -V | tail -1)/android.jar; B=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
+          cd mybuild/apk; javac -source 8 -target 8 -bootclasspath $A -d o MainActivity.java; $B/d8 --release --min-api 24 --lib $A --output . $(find o -name '*.class'); ls -la; mkdir -p ../vues; cp classes.dex ../vues/
+      - name: Fabriquer
+        run: pip install ziglang==0.14.1; sudo apt-get update -q; sudo apt-get install -yq bubblewrap; sudo sysctl -w kernel.apparmor_restrict_unprivileged_userns=0; ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash mybuild/fabrique.sh
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: programmes, path: mybuild/sortie, retention-days: 2 }
+      - run: bash mybuild/essai.sh $PWD/mybuild/sortie/mybuild
+      - name: Téléphone
+        run: |
+          B=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1); V=mybuild/vues; { $B/apksigner verify --verbose --print-certs $V/site.apk; $B/aapt2 dump badging $V/site.apk; $B/zipalign -c -v 4 $V/site.apk | tail -3; } 2>&1 | tee $V/apk.txt
+          echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 2
+          S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-34;google_apis;x86_64"; yes | $S/sdkmanager --install emulator platform-tools "$I" >/dev/null; echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_6 >/dev/null
+          P=$ANDROID_HOME/platform-tools/adb; (nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &); timeout 400 $P wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done'; sleep 25
+          $P install $V/site.apk 2>&1 | tee -a $V/apk.txt; N=$($B/aapt2 dump packagename $V/site.apk); $P shell monkey -p $N -c android.intent.category.LAUNCHER 1; sleep 14; $P exec-out screencap -p > $V/tel1.png; $P shell am force-stop $N; $P install -r $V/site.apk 2>&1 | tee -a $V/apk.txt; $P shell am start -n $N/fr.foxcyan.mybuild.MainActivity; sleep 8; $P exec-out screencap -p > $V/tel2.png; $P shell input keyevent HOME; sleep 1; $P shell input swipe 500 1900 500 300; sleep 3; $P exec-out screencap -p > $V/tel3.png; $P logcat -d | grep -iE "AndroidRuntime|mybuild" | tail -30 >> $V/apk.txt
+          mogrify -resize 40% $V/tel*.png || true
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: essai-linux, path: mybuild/vues, retention-days: 3 }
+  windows:
+    runs-on: windows-latest
+    needs: linux
+    if: always()
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - uses: actions/download-artifact@v5
+        with: { name: programmes, path: prog }
+      - shell: bash
+        run: bash mybuild/essai.sh "$PWD/prog/MyBuild.exe"
+      - name: Fenêtres
+        if: always()
+        shell: pwsh
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Photo($n) { $s=[System.Windows.Forms.SystemInformation]::VirtualScreen; $b=New-Object System.Drawing.Bitmap $s.Width,$s.Height; $g=[System.Drawing.Graphics]::FromImage($b); $g.CopyFromScreen(0,0,0,0,$b.Size); $b.Save("$pwd\mybuild\vues\$n.png") }
+          $V="$pwd\mybuild\vues"; $p=Start-Process "$V\site.exe" -PassThru; Start-Sleep 25; Photo win1; "fenetre: " + (Get-CimInstance Win32_Process -Filter "Name='msedge.exe'" | Where-Object CommandLine -match '--app=' | Measure-Object).Count | Tee-Object "$V\fenetres.txt"
+          Get-Process msedge -ErrorAction SilentlyContinue | Stop-Process -Force; Start-Sleep 22; "fermee seule: " + $p.HasExited | Tee-Object "$V\fenetres.txt" -Append
+          $q=Start-Process "$pwd\prog\MyBuild.exe" -PassThru; Start-Sleep 25; Photo win2; "mybuild ouvert: " + (-not $q.HasExited) | Tee-Object "$V\fenetres.txt" -Append
+          Add-Type -AssemblyName PresentationCore; $i=[System.Drawing.Icon]::ExtractAssociatedIcon("$V\site.exe"); $i.ToBitmap().Save("$V\icone-site.png"); [System.Drawing.Icon]::ExtractAssociatedIcon("$pwd\prog\MyBuild.exe").ToBitmap().Save("$V\icone-mybuild.png")
+          (Get-Item "$pwd\prog\MyBuild.exe").VersionInfo | Format-List | Out-File "$V\fenetres.txt" -Append -Encoding utf8
+          $r=& "$env:ProgramFiles\Windows Defender\MpCmdRun.exe" -Scan -ScanType 3 -File "$pwd\prog\MyBuild.exe" -DisableRemediation 2>&1; "defender: $r" | Out-File "$V\fenetres.txt" -Append -Encoding utf8
+          Remove-Item "$V\site*"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: essai-windows, path: mybuild/vues, retention-days: 3 }
