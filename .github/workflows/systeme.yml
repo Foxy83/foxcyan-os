@@ -36,6 +36,13 @@ jobs:
           sudo podman build --network=host --build-arg BASE="ghcr.io/ublue-os/${{ matrix.base }}:stable" --build-arg EDITION="${{ matrix.edition }}" --build-arg REGISTRE="$R" --build-arg VERSION="$V" \
             --label org.opencontainers.image.title="${{ matrix.edition }}" --label org.opencontainers.image.version="$V.$(date +%Y%m%d)" --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" --label org.opencontainers.image.description="FoxcyanOS" \
             -t "$R/${{ matrix.edition }}:stable" .
+      - name: Publier un essai
+        if: github.ref != 'refs/heads/main' && matrix.edition == 'foxcyanos'
+        env:
+          JETON: ${{ secrets.GITHUB_TOKEN }}
+        run: |
+          echo "$JETON" | sudo podman login ghcr.io -u "${{ github.actor }}" --password-stdin
+          sudo podman push "$R/foxcyanos:stable" "$R/foxcyanos:essai"
       - name: Publier
         if: github.ref == 'refs/heads/main'
         env:

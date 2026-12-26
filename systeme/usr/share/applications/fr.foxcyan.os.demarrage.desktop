@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Démarrage et dépannage
+Name[en]=Startup and recovery
+Comment=Mode sans échec, menu de démarrage et Secure Boot
+Exec=/usr/bin/foxcyanos-demarrage
+Icon=foxcyanos-maj
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.os.demarrage
+Categories=System;Settings;
+Keywords=mode sans échec;démarrage sécurisé;secure boot;bios;uefi;dépannage;safe mode;

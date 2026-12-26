@@ -1,0 +1,94 @@
+#!/usr/bin/python3
+"""Démarrage et dépannage : mode sans échec, menu de démarrage, carte mère et Secure Boot."""
+import datetime, glob, os, shutil, subprocess, sys, threading
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, GLib, Gtk
+AIDE = os.environ.get("FOXCYANOS_DEMARRAGE", "pkexec /usr/libexec/foxcyanos/demarrage").split()
+SANS = os.environ.get("FOXCYANOS_SANSECHEC") or "foxcyan.sansechec=1" in open("/proc/cmdline").read().split()
+CLE = "/usr/share/ublue-os/sb_pubkey.der"; CONF = os.path.expanduser("~/.config") # les vrais réglages, même en mode sans échec
+CSS = """
+window,window.background{background:linear-gradient(#07232b,#02090c);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
+headerbar{background:transparent;border:0;box-shadow:none;color:#eafcff;min-height:44px;}
+.titre{font-size:29px;font-weight:800;letter-spacing:-.6px;color:#fff;}
+.dit{font-size:15.5px;color:#b9d6dc;}
+.carte{background:rgba(4,24,31,.8);border:1px solid rgba(0,229,255,.17);border-radius:16px;padding:16px 18px;}
+.nom{font-size:16.5px;font-weight:700;color:#fff;}
+.sous{font-size:14px;color:#9fbdc4;}
+.etat{font-weight:700;color:#00e5ff;}
+button.go{padding:9px 20px;border-radius:99px;border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.08);color:#dffbff;font-weight:700;box-shadow:none;}
+button.go:hover{background:rgba(0,229,255,.2);}
+button.vif{background:#00e5ff;border-color:#00e5ff;color:#00171c;}
+button.vif:hover{background:#7df6ff;}
+button:focus-visible{outline:3px solid #fff;outline-offset:2px;}
+"""
+def sort(*a): 
+    try: return subprocess.run(a, capture_output=True, text=True, env={**os.environ, "LC_ALL": "C"}).stdout
+    except OSError: return ""
+def secure():
+    """uefi : le PC sait faire ; actif : il vérifie ; cle : il connaît FoxcyanOS ; attente : l'écran bleu viendra au redémarrage"""
+    if not os.path.isdir("/sys/firmware/efi"): return "non"
+    if "SecureBoot enabled" in sort("mokutil", "--sb-state"): return "actif"
+    t = sort("mokutil", "--test-key", CLE)
+    return "attente" if "enrollment request" in t else "cle" if "already enrolled" in t else "sans"
+
+class Fenetre(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="Démarrage et dépannage", default_width=760, default_height=690)
+        h = Gtk.HeaderBar(); h.set_title_widget(Gtk.Label(label="")); self.set_titlebar(h); s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER); self.set_child(s)
+        self.b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=12, margin_start=34, margin_end=34, margin_bottom=30); s.set_child(self.b); self.montre()
+    def texte(self, t, c, **k): return Gtk.Label(label=t, css_classes=[c], xalign=0, wrap=True, **k)
+    def carte(self, nom, sous, bouton="", f=None, vif=False, etat=""):
+        c = Gtk.Box(spacing=18, css_classes=["carte"]); g = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True); c.append(g); n = Gtk.Box(spacing=10); n.append(self.texte(nom, "nom"))
+        if etat: n.append(self.texte(etat, "etat"))
+        g.append(n); g.append(self.texte(sous, "sous"))
+        if bouton: b = Gtk.Button(label=bouton, css_classes=["go"] + (["vif"] if vif else []), valign=Gtk.Align.CENTER); b.connect("clicked", lambda *_: f()); c.append(b)
+        self.b.append(c)
+    def montre(self):
+        while self.b.get_first_child(): self.b.remove(self.b.get_first_child())
+        if SANS:
+            self.b.append(self.texte("Mode sans échec", "titre")); self.b.append(self.texte("Ton PC tourne avec le strict nécessaire : affichage simple, bureau tout neuf, aucune appli lancée au démarrage. Tes fichiers sont là. Les réglages changés ici ne sont pas gardés.", "dit", margin_bottom=8))
+            self.carte("Redémarrer normalement", "Si le problème est réglé.", "Redémarrer", self.redemarre, True)
+            self.carte("Revenir à la version précédente", "Si le problème est arrivé après une mise à jour de FoxcyanOS.", "Ouvrir", lambda: self.lance("/usr/bin/foxcyanos-maj"))
+            self.carte("Applis lancées au démarrage", "Si une appli bloque ton PC dès l’ouverture : aucune ne se lancera plus toute seule.", "Tout couper", lambda: self.sur("Couper les applis au démarrage ?", "Elles restent installées. Une copie de la liste est gardée.", "Tout couper", self.coupe))
+            self.carte("Bureau d’origine", "Si la barre, le menu ou les fenêtres ne marchent plus : le bureau retrouve ses réglages de départ.", "Réinitialiser", lambda: self.sur("Remettre le bureau à zéro ?", "Fond d’écran, barre et réglages d’affichage repartent comme au premier jour. Tes fichiers et tes applis ne bougent pas. Une copie des anciens réglages est gardée.", "Réinitialiser", self.neuf))
+            self.carte("Terminal", "Pour taper des commandes.", "Ouvrir", lambda: self.lance("konsole"))
+        else:
+            self.b.append(self.texte("Démarrage et dépannage", "titre")); self.b.append(self.texte("Quand quelque chose bloque, ou pour régler la façon dont ton PC démarre.", "dit", margin_bottom=8))
+            self.carte("Mode sans échec", "Redémarre une fois avec le strict nécessaire, pour réparer une appli, un pilote ou un réglage. Au redémarrage suivant, tout redevient normal. Il se propose aussi tout seul après trois démarrages ratés.", "Redémarrer", lambda: self.sur("Redémarrer en mode sans échec ?", "Enregistre ton travail avant.", "Redémarrer", lambda: self.aide("sansechec", self.redemarre)), True)
+            self.carte("Menu de démarrage", "Pour choisir une autre version de FoxcyanOS ou un autre système.", "Redémarrer", lambda: self.sur("Redémarrer sur le menu ?", "Il restera affiché 30 secondes.", "Redémarrer", lambda: self.aide("choix", self.redemarre)))
+        s = secure()
+        if s != "non" and not SANS: self.carte("Réglages de la carte mère", "Le BIOS, ou UEFI, de ton PC.", "Redémarrer", self.carte_mere)
+        t = {"non": ("indisponible", "Ce PC a démarré à l’ancienne, sans UEFI. Il ne peut pas l’utiliser.", "", None), "actif": ("actif", "Ton PC vérifie que FoxcyanOS n’a pas été modifié avant de le lancer.", "", None),
+             "cle": ("prêt, pas encore actif", "Ton PC connaît déjà FoxcyanOS. Il reste à activer « Secure Boot » dans les réglages de la carte mère.", "Y aller", self.carte_mere),
+             "attente": ("à confirmer", "Au redémarrage, un écran bleu s’affiche. Choisis Enroll MOK, puis Continue, puis Yes, tape foxos et termine par Reboot.", "Redémarrer", self.redemarre),
+             "sans": ("inactif", "Ton PC vérifiera que FoxcyanOS n’a pas été modifié avant de le lancer. Il faut d’abord lui faire connaître FoxcyanOS.", "Préparer", lambda: self.aide("cle", self.montre))}[s]
+        self.carte("Démarrage sécurisé (Secure Boot)", t[1], t[2], t[3], etat=t[0])
+    def lance(self, *a): subprocess.Popen(a, start_new_session=True)
+    def redemarre(self): self.lance("systemctl", "reboot")
+    def carte_mere(self): self.sur("Ouvrir les réglages de la carte mère ?", "Ton PC redémarre dessus. Pour en sortir sans rien changer, cherche « Exit » ou la touche Échap.", "Redémarrer", lambda: self.lance("systemctl", "reboot", "--firmware-setup"))
+    def dit(self, t, d=""): Gtk.AlertDialog(message=t, detail=d, buttons=["D’accord"]).show(self)
+    def sur(self, t, d, oui, f): Gtk.AlertDialog(message=t, detail=d, buttons=["Annuler", oui], cancel_button=0, default_button=1).choose(self, None, lambda s, r: s.choose_finish(r) == 1 and f())
+    def aide(self, a, f):
+        def va():
+            try: r = subprocess.run(AIDE + [a], capture_output=True, text=True); c, t = r.returncode, (r.stderr or r.stdout).strip()[-300:]
+            except OSError as x: c, t = 1, str(x)
+            GLib.idle_add(lambda: f() if not c else self.dit("Rien n’a changé", "Il faut l’accord d’un administrateur de ce PC." if c in (126, 127) else t) and None)
+        threading.Thread(target=va, daemon=True).start()
+    def range_(self, l):
+        d = os.path.join(CONF, "foxcyanos-copie-" + datetime.datetime.now().strftime("%Y%m%d-%H%M%S")); n = 0
+        for p in l:
+            if os.path.lexists(p): os.makedirs(d, exist_ok=True); shutil.move(p, d); n += 1
+        return n
+    def coupe(self): n = self.range_([CONF + "/autostart"] + glob.glob(CONF + "/plasma-workspace/env")); self.dit("C’est coupé" if n else "Aucune appli ne se lançait toute seule", "Redémarre normalement pour voir si le problème a disparu." if n else "")
+    def neuf(self):
+        self.range_([p for m in ("plasma*rc", "plasmashellrc", "plasma-org.kde.plasma.desktop-appletsrc", "kwin*rc", "kwinoutputconfig.json", "kdeglobals", "kglobalshortcutsrc", "ksmserverrc", "kscreenlockerrc", "kcminputrc", "breezerc", "auroraerc", "gtk-3.0", "gtk-4.0") for p in glob.glob(CONF + "/" + m)] + [os.path.expanduser("~/.local/share/kscreen"), os.path.expanduser("~/.cache/plasmashell")])
+        self.dit("Le bureau repart de zéro", "Redémarre normalement pour le retrouver tout neuf.")
+class Appli(Gtk.Application):
+    def __init__(self): super().__init__(application_id="fr.foxcyan.os.demarrage")
+    def do_activate(self):
+        f = self.get_active_window()
+        if not f:
+            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True); s = Gtk.CssProvider(); s.load_from_data(CSS, -1); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_USER); Gtk.Window.set_default_icon_name("foxcyanos-maj"); f = Fenetre(self)
+        f.present()
+sys.exit(Appli().run(sys.argv))

@@ -4,8 +4,8 @@ set -euxo pipefail
 : "${EDITION:?}" "${REGISTRE:?}" "${VERSION:?}"
 
 cp -a /ctx/systeme/. /
-chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/*
-chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.maj.policy /usr/share/polkit-1/rules.d/60-foxcyanos-maj.rules
+chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/bin/foxcyanos-demarrage /usr/lib/systemd/user-environment-generators/60-foxcyanos-sansechec /usr/libexec/foxcyanos/*
+chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.*.policy /usr/share/polkit-1/rules.d/6[01]-foxcyanos-*.rules
 
 # ---- MySurf, seul navigateur du système. L'archive est vérifiée avant d'être posée. ----
 curl -fsSL --retry 5 --retry-all-errors https://surf.foxcyan.fr/maj.json -o /tmp/maj.json
@@ -99,11 +99,12 @@ grep -l '^Name.*Portal\|^Name.*Bazzite' /usr/share/applications/*.desktop | sed 
 ls /usr/share/applications | grep -i 'lutris\|konsole\|bazaar'
 
 # ---- services ----
-systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service
+systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
+command -v mokutil grub2-editenv grub2-script-check konsole; test -f /usr/share/ublue-os/sb_pubkey.der; systemctl cat ostree-finalize-staged.service | sed 's/^/FOXCYAN fin : /'
 # l'appli Mises à jour (+ et −)
 verif() { python3 -c 'import cairo, gi; gi.require_version("Gtk", "4.0"); gi.require_foreign("cairo"); from gi.repository import Gtk'; }
 verif || { dnf5 -y install gtk4 python3-gobject python3-cairo; verif; }
-python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
+python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj /usr/bin/foxcyanos-demarrage /usr/libexec/foxcyanos/demarrage; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
 bootc upgrade --help | head -40; bootc status --help | head -30
 
 # ---- écran de démarrage, à mettre dans l'image de démarrage du noyau ----

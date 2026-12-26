@@ -1,0 +1,83 @@
+#!/usr/bin/python3 -I
+"""Démarrage de FoxcyanOS, partie administrateur.
+demarrage menu       refait les entrées « Mode sans échec » du menu de démarrage
+demarrage sansechec  prochain démarrage en mode sans échec, une seule fois
+demarrage choix      affiche le menu 30 secondes au prochain démarrage
+demarrage cle        demande à la carte mère d'accepter la clé de FoxcyanOS (Secure Boot)
+demarrage veille     remet à zéro le compteur de démarrages ratés dès qu'une session tient
+demarrage bon        même chose, à l'arrêt normal du PC
+"""
+import glob, os, re, shutil, subprocess, sys, time
+GRUB = os.environ.get("FOXCYANOS_BOOT", "/boot") if os.geteuid() else "/boot"
+D = GRUB + "/grub2"; ENV = D + "/grubenv"; PERSO = D + "/custom.cfg"; MARQUE = "# FoxcyanOS : fichier refait tout seul"
+CLE = "/usr/share/ublue-os/sb_pubkey.der"
+SANS = "foxcyan.sansechec=1 nomodeset module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nouveau systemd.mask=foxcyanos-materiel.service systemd.mask=uupd.timer"
+
+def entrees():
+    l = []
+    for f in glob.glob(GRUB + "/loader/entries/*.conf"):
+        e = {}
+        for x in open(f, encoding="utf-8"):
+            k, _, v = x.strip().partition(" ")
+            if v: e[k] = (e[k] + " " + v.strip()) if k in ("options", "initrd") and k in e else v.strip()
+        if e.get("linux") and e.get("options"): l.append(e)
+    def rang(e):
+        try: return int(e.get("version", "0"))
+        except ValueError: return 0
+    return sorted(l, key=rang, reverse=True) # la plus haute est celle qui démarre normalement
+
+def propre(s): # GRUB lit ce fichier comme un script : rien d'autre que des options ordinaires
+    if re.search(r"[^\w\s.,:;=/@%+~\[\]-]", s): raise ValueError(s)
+    return s
+
+def menu():
+    if not os.path.isfile(D + "/grub.cfg"): return
+    if os.path.exists(PERSO):
+        a = open(PERSO, encoding="utf-8").read()
+        if MARQUE not in a and "Autoriser FoxcyanOS" not in a and a.strip(): return # fichier écrit par quelqu'un d'autre : on n'y touche pas
+    t = [MARQUE + " par /usr/libexec/foxcyanos/demarrage"]
+    for n, e in enumerate(entrees()[:2]):
+        try: propre(e["linux"] + " " + e["options"] + " " + e["initrd"])
+        except (ValueError, KeyError): continue # option inhabituelle : pas d'entrée plutôt qu'un menu cassé
+        o = " ".join(x for x in e["options"].split() if x not in ("quiet", "rhgb") and not x.startswith(("nvidia-drm.", "nvidia_drm.", "foxcyan.")))
+        t += ['menuentry "Mode sans échec%s" --id foxcyan-sansechec%s {' % (", version précédente" if n else "", "-avant" if n else ""),
+              "  linux %s %s %s" % (propre(e["linux"]), propre(o), "quiet rhgb " + SANS), "  initrd " + propre(e["initrd"]), "}"]
+    t += ['if [ "$grub_platform" = efi ]; then', '  if search --no-floppy --set=fxesp --file /EFI/foxcyan/foxcyanos.der; then', '    menuentry "Autoriser FoxcyanOS (Secure Boot)" --id foxcyan-cle {', "      chainloader ($fxesp)/EFI/fedora/mmx64.efi", "    }", "  fi", "fi",
+          "# demandé depuis FoxcyanOS, pour une seule fois", 'if [ "${foxcyan_mode}" = sansechec ]; then', "  set default=foxcyan-sansechec", "  set timeout_style=menu", "  set timeout=2", "  unset foxcyan_mode", "  save_env foxcyan_mode",
+          "else", "  # trois démarrages ratés de suite : le mode sans échec est proposé", '  if [ "${foxcyan_rates}" = xxx ]; then', "    set default=foxcyan-sansechec", "    set timeout_style=menu", "    set timeout=30", "    unset foxcyan_rates",
+          "  else", '    set foxcyan_rates="${foxcyan_rates}x"', "  fi", "  save_env foxcyan_rates", "fi", ""]
+    t = "\n".join(t)
+    if os.path.exists(PERSO) and open(PERSO, encoding="utf-8").read() == t: return
+    with open(PERSO + ".neuf", "w", encoding="utf-8") as f: f.write(t); f.flush(); os.fsync(f.fileno())
+    if shutil.which("grub2-script-check") and subprocess.run(["grub2-script-check", PERSO + ".neuf"]).returncode:
+        os.remove(PERSO + ".neuf"); sys.exit("menu refusé par la vérification")
+    os.replace(PERSO + ".neuf", PERSO)
+
+def note(*v): subprocess.run(["grub2-editenv", ENV, *v], check=True)
+
+def veille(): # une session ouverte depuis 30 secondes : ce démarrage est bon
+    for _ in range(720):
+        time.sleep(5); r = subprocess.run(["loginctl", "list-sessions", "--no-legend"], capture_output=True, text=True).stdout
+        for s in (x.split()[0] for x in r.splitlines() if x.split()):
+            p = subprocess.run(["loginctl", "show-session", s, "-p", "Class", "-p", "Type", "-p", "State"], capture_output=True, text=True).stdout
+            if "Class=user\n" in p and re.search("Type=(wayland|x11)", p) and "State=active" in p: time.sleep(30); note("unset", "foxcyan_rates"); return
+
+def cle():
+    if not os.path.isdir("/sys/firmware/efi"): sys.exit("pas-uefi")
+    for m in ("/boot/efi", "/efi"):
+        if os.path.isdir(m + "/EFI"):
+            os.makedirs(m + "/EFI/foxcyan", exist_ok=True); shutil.copyfile(CLE, m + "/EFI/foxcyan/foxcyanos.der"); break
+    subprocess.run(["mokutil", "--timeout", "-1"])
+    # le même code que l'installeur : l'écran bleu de la carte mère est toujours en QWERTY
+    r = subprocess.run(["mokutil", "--import", CLE], input="foxos\nfoxos\n", capture_output=True, text=True); print((r.stdout + r.stderr).strip()[-300:])
+    if r.returncode: sys.exit(1)
+    menu()
+
+a = sys.argv[1] if len(sys.argv) == 2 else ""
+if a == "menu": menu()
+elif a == "sansechec": menu(); note("set", "foxcyan_mode=sansechec")
+elif a == "choix": note("set", "menu_show_once_timeout=30")
+elif a == "cle": cle()
+elif a == "veille": veille()
+elif a == "bon": note("unset", "foxcyan_rates")
+else: sys.exit(__doc__)

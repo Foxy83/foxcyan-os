@@ -1,5 +1,9 @@
 #!/bin/sh
 # À l'ouverture de la session : Steam en français dès sa première ouverture, puis les lumières choisies dans MyChroma.
+if grep -qw 'foxcyan.sansechec=1' /proc/cmdline; then # mode sans échec : fond dédié, page de dépannage, rien d'autre
+  sleep 4; plasma-apply-wallpaperimage /usr/share/foxcyanos/sans-echec.png
+  exec /usr/bin/foxcyanos-demarrage
+fi
 case "${LANG:-}" in fr*)
   if [ ! -e "$HOME/.steam" ]; then
     mkdir -p "$HOME/.steam"

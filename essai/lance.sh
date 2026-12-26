@@ -4,11 +4,12 @@
 # « t:c,x,y » clique avant la photo, « t:k,touche » tape une touche, « t:t,texte » écrit.
 set -ux
 o=$1; shift; mkdir -p vues; c=()
-if [[ "$o" == @identifiants ]]; then
-  o=""
+if [[ "$o" == @* ]]; then
+  s0=$o; o=""
   u=$(printf 'u foxy 1000 "Foxy" /var/home/foxy /bin/bash\nm foxy wheel\n' | base64 -w0)
   t=$(printf 'd /etc/plasmalogin.conf.d 0755 root root -\nf /etc/plasmalogin.conf.d/essai.conf 0644 root root - [Autologin]\\nUser=foxy\\nSession=plasma.desktop\\n\nd /var/home/foxy 0700 foxy foxy -\n' | base64 -w0)
   e=$(printf '[Unit]\nWants=network-online.target\nAfter=network-online.target\nConditionPathExists=!/var/essai\n[Service]\nType=oneshot\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "touch /var/essai; bootc upgrade --check; bootc switch ghcr.io/foxy83/foxcyanos-nvidia-open:stable && echo ESSAI-BASCULE-BONNE; bootc status; sync; systemctl reboot"\n' | base64 -w0)
+  if [[ "$s0" == @sansechec ]]; then e=$(printf '[Unit]\nAfter=graphical.target\n[Service]\nType=oneshot\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "sleep 75; echo ESSAI-LIGNE; cat /proc/cmdline; if [ ! -e /var/essai ]; then cat /boot/grub2/custom.cfg; touch /var/essai; /usr/libexec/foxcyanos/demarrage sansechec; grub2-editenv /boot/grub2/grubenv list; sync; systemctl reboot; else sleep 25; grub2-editenv /boot/grub2/grubenv list; systemctl --failed --no-pager; ls -la /dev/dri; ls /var/home/foxy/.cache/foxcyanos/sans-echec/config; systemctl --user -M foxy@ show-environment | grep -E \\"XDG_CONFIG|LIBGL\\"; if [ ! -e /var/essai2 ]; then sleep 45; touch /var/essai2; systemctl reboot; fi; fi"\n' | base64 -w0); fi
   w=$(printf '[Unit]\nWants=essai.service\n' | base64 -w0)
   c=(-smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.essai.service=$e" -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$w" -smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi

@@ -1,0 +1,11 @@
+[Unit]
+Description=FoxcyanOS : mode sans échec dans le menu de démarrage
+ConditionKernelCommandLine=!rd.live.image
+RequiresMountsFor=/boot
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/foxcyanos/demarrage menu
+
+[Install]
+WantedBy=multi-user.target

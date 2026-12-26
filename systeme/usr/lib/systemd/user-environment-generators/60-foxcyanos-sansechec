@@ -1,0 +1,11 @@
+#!/bin/sh
+# Mode sans échec : affichage fait par le processeur, et réglages neufs à chaque ouverture. Les tiens ne sont pas touchés.
+grep -qw 'foxcyan.sansechec=1' /proc/cmdline || exit 0
+echo LIBGL_ALWAYS_SOFTWARE=1
+echo GALLIUM_DRIVER=llvmpipe
+echo KWIN_FORCE_SW_CURSOR=1
+[ "$(id -u)" -ge 1000 ] && [ "$(id -u)" -lt 60000 ] && [ -d "$HOME" ] || exit 0
+d="$HOME/.cache/foxcyanos/sans-echec"
+v="/run/user/$(id -u)/foxcyanos-sansechec" # une fois par ouverture : systemd peut relancer ce script en cours de route
+[ -e "$v" ] || { rm -rf "$d"; mkdir -p "$d/config" && cp -rT /etc/skel/.config "$d/config" 2>/dev/null; : > "$v"; }
+echo "XDG_CONFIG_HOME=$d/config"

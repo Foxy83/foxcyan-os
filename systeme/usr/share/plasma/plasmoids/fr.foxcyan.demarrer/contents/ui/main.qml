@@ -236,9 +236,12 @@ PlasmoidItem {
                 Bouton { image: "system-lock-screen"; Accessible.name: "Verrouiller"; QQC.ToolTip.visible: hovered; QQC.ToolTip.text: "Verrouiller"; onClicked: { root.expanded = false; session.lock() } }
                 Bouton { id: arret; image: "system-shutdown"; Accessible.name: "Marche/Arrêt"; QQC.ToolTip.visible: hovered && !options.visible; QQC.ToolTip.text: "Marche/Arrêt"; onClicked: options.popup(arret, 0, -options.implicitHeight - 6)
                     QQC.Menu { id: options
+                        // la page « Démarrage et dépannage », lancée comme une appli du menu
+                        function demarrage() { for (let i = 0; i < annuaire.count; ++i) { const o = annuaire.objectAt(i); if (o && root.cle(o.ident) === "fr.foxcyan.os.demarrage.desktop") { root.applis.trigger(i, "", null); return } } }
                         QQC.MenuItem { text: "Mettre en veille"; enabled: session.canSuspend; onTriggered: session.suspend() }
                         QQC.MenuItem { text: "Arrêter"; onTriggered: session.requestShutdown() }
                         QQC.MenuItem { text: "Redémarrer"; onTriggered: session.requestReboot() }
+                        QQC.MenuItem { text: "Options de démarrage"; onTriggered: { root.expanded = false; options.demarrage() } }
                         QQC.MenuSeparator {}
                         QQC.MenuItem { text: "Fermer la session"; onTriggered: session.requestLogout() }
                     }

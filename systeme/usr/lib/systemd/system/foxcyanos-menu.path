@@ -1,0 +1,10 @@
+[Unit]
+Description=FoxcyanOS : refaire le menu quand la version de démarrage change
+ConditionKernelCommandLine=!rd.live.image
+
+[Path]
+PathModified=/boot
+Unit=foxcyanos-menu.service
+
+[Install]
+WantedBy=multi-user.target
