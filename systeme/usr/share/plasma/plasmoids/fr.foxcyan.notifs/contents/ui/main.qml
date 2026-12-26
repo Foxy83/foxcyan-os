@@ -23,7 +23,7 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: true
     hideOnWindowDeactivate: true
-    onExpandedChanged: if (!expanded) histoire.lastRead = undefined
+    onExpandedChanged: () => { if (!root.expanded) histoire.lastRead = undefined }
 
     NM.Settings { id: reglages; onNotificationsInhibitedUntilChanged: root.regarde(); onNotificationsInhibitedByApplicationChanged: root.regarde(); onFullscreenFocusedChanged: root.regarde(); onScreensMirroredChanged: root.regarde() }
     function regarde() {
@@ -81,7 +81,7 @@ PlasmoidItem {
         Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 9; color: root.expanded ? "#2600e5ff" : cloche.containsMouse ? "#1600e5ff" : "transparent"; Behavior on color { ColorAnimation { duration: 140 } } }
         Kirigami.Icon {
             id: dessin
-            anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.46); height: width
+            anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.54); height: width
             source: root.silence ? "notifications-disabled-symbolic" : "notifications-symbolic"; isMask: true
             color: root.neuves > 0 && !root.silence ? "#00e5ff" : "#eefcff"
             transformOrigin: Item.Top
@@ -142,8 +142,8 @@ PlasmoidItem {
                     RowLayout { Layout.fillWidth: true; spacing: 10
                         Kirigami.Icon { implicitWidth: 20; implicitHeight: 20; source: "notifications-disabled-symbolic"; isMask: true; color: root.silence ? "#00e5ff" : "#96b6bf" }
                         ColumnLayout { Layout.fillWidth: true; spacing: 0
-                            Text { text: "Ne pas déranger"; color: "#eefcff"; font: Kirigami.Theme.defaultFont }
-                            Text { visible: root.silence; color: "#96b6bf"; font: Kirigami.Theme.smallFont; text: { root.minute; const t = reglages.notificationsInhibitedUntil; const r = t.getTime() - Date.now(); return isNaN(r) || r < 0 ? "Demandé par une application ou le plein écran" : r > 30 * 864e5 ? "Jusqu’à ce que tu l’éteignes" : "Jusqu’à " + Qt.formatDateTime(t, r > 864e5 ? "dddd HH:mm" : "HH:mm") } }
+                            Text { Layout.fillWidth: true; text: "Ne pas déranger"; color: "#eefcff"; font: Kirigami.Theme.defaultFont }
+                            Text { Layout.fillWidth: true; elide: Text.ElideRight; visible: root.silence; color: "#96b6bf"; font: Kirigami.Theme.smallFont; text: { root.minute; const t = reglages.notificationsInhibitedUntil; const r = t.getTime() - Date.now(); return isNaN(r) || r < 0 ? "Demandé par une application ou le plein écran" : r > 30 * 864e5 ? "Jusqu’à ce que tu l’éteignes" : "Jusqu’à " + Qt.formatDateTime(t, r > 864e5 ? "dddd HH:mm" : "HH:mm") } }
                         }
                         Rectangle { // interrupteur
                             implicitWidth: 44; implicitHeight: 24; radius: 12; color: root.silence ? "#00e5ff" : "#1d3f4a"; activeFocusOnTab: true; Accessible.role: Accessible.CheckBox; Accessible.name: "Ne pas déranger"; Accessible.checked: root.silence

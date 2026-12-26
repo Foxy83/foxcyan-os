@@ -21,7 +21,7 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: true
     hideOnWindowDeactivate: true
-    onExpandedChanged: if (!expanded) toutes = false
+    onExpandedChanged: () => { if (!root.expanded) root.toutes = false }
 
     Kicker.RootModel {
         id: racine

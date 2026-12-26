@@ -1,7 +1,7 @@
 #!/bin/bash
 # Joue une petite scène sur le bureau et demande des photos par la console série.
 U() { runuser -u foxy -- env HOME=/var/home/foxy XDG_RUNTIME_DIR=/run/user/1000 DBUS_SESSION_BUS_ADDRESS=unix:path=/run/user/1000/bus WAYLAND_DISPLAY=wayland-0 XDG_CURRENT_DESKTOP=KDE LANG=fr_FR.UTF-8 "$@"; }
-F() { U "$@" >/dev/null 2>&1 & }
+F() { U systemd-run --user --quiet --collect "$@" > /dev/ttyS0 2>&1; }
 P() { echo "ESSAI-PHOTO $1" > /dev/ttyS0; sleep 3; }
 G() { echo "ESSAI-GESTE $1" > /dev/ttyS0; sleep "${2:-1.5}"; }
 until pgrep -x plasmashell >/dev/null; do sleep 2; done; sleep 40
@@ -12,11 +12,11 @@ F konsole; sleep 6; F dolphin; sleep 6; F konsole; sleep 7; G m,800,300; P 02-fe
 G m,790,876 0.4; P 03-vague; G m,872,876 1.5; P 04-apercu; G m,800,300
 G d,740,876; P 05-menu; G k,esc
 G c,662,876 2; P 06-demarrer; G k,esc
-F notify-send -a MyMail -i mail-unread "Nouveau message" "Ta réservation est confirmée pour samedi."; sleep 0.3; P 07-arrivee
+U busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation > /dev/ttyS0 2>&1; F notify-send -a MyMail -i mail-unread "Nouveau message" "Ta réservation est confirmée pour samedi."; sleep 0.3; P 07-arrivee
 F notify-send -a FoxcyanOS -i system-software-update -A "maj=Redémarrer" -A "tard=Plus tard" "Mise à jour prête" "FoxcyanOS 0.5 s’installera au prochain démarrage."
 F notify-send -a MyMusic -u critical -i dialog-warning "Batterie faible" "Il reste 8 % : branche ton ordinateur."; sleep 1; P 08-trois
 sleep 9; P 09-apres
-G c,1556,876 2; P 10-centre; G c,1500,365 2; P 11-silence
+G c,1556,876 2; P 10-centre; G c,1535,273 2; P 11-silence
 G k,esc; F systemsettings; sleep 8; P 12-reglages
 echo "=== JOURNAL" > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep -i "fr.foxcyan\|\.qml\|plasmashell.*rror" | sort | uniq -c | head -70 > /dev/ttyS0; coredumpctl list --no-pager 2>&1 | tail -5 > /dev/ttyS0
 echo "ESSAI-FINI" > /dev/ttyS0

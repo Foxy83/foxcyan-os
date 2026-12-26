@@ -226,7 +226,7 @@ PlasmoidItem {
                         }
                         Kirigami.Icon {
                             id: icone
-                            readonly property int cote: Math.round(root.bord * 0.6)
+                            readonly property int cote: Math.round(root.bord * 0.7)
                             anchors.centerIn: parent
                             anchors.verticalCenterOffset: root.debout ? 0 : -1 - cell.vague * root.bord * 0.075 + saut.y0
                             width: cote; height: cote

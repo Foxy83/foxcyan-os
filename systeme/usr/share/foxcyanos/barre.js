@@ -5,5 +5,7 @@ function barre(panel) {
     panel.addWidget("fr.foxcyan.demarrer");
     panel.addWidget("fr.foxcyan.barre");
     panel.addWidget("org.kde.plasma.panelspacer");
-    panel.addWidget("org.kde.plasma.systemtray"); panel.addWidget("org.kde.plasma.digitalclock"); panel.addWidget("fr.foxcyan.notifs"); panel.addWidget("org.kde.plasma.showdesktop");
+    panel.addWidget("org.kde.plasma.systemtray");
+    const h = panel.addWidget("org.kde.plasma.digitalclock"); h.currentConfigGroup = ["Appearance"]; h.writeConfig("autoFontAndSize", false); h.writeConfig("fontFamily", "Noto Sans"); h.writeConfig("fontSize", 10); h.reloadConfig();
+    panel.addWidget("fr.foxcyan.notifs"); panel.addWidget("org.kde.plasma.showdesktop");
 }
