@@ -13,10 +13,10 @@ dbus-update-activation-environment --all 2>/dev/null
 date; timeout 40 plasma-apply-lookandfeel -a fr.foxcyan.os.desktop 2>&1 | tail -3
 kactivitymanagerd >/dev/null 2>&1 & 
 date
-(plasmashell 2>&1 | grep -v "^$" > $V/plasma.txt) &
+plasmashell > $V/plasma.txt 2>&1 &
 photo() { date +%T; spectacle -b -n -f -o "$V/$1.png" >/dev/null 2>&1; for k in 1 2 3 4 5 6 7 8; do [ -s "$V/$1.png" ] && break; sleep 0.5; done; }
 script() { busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>&1 | head -c 1500; echo; }
-sleep 22; photo a1-bureau
+sleep 22; pgrep -a 'kwin|plasmashell'; photo a1-bureau; pgrep -a 'kwin|plasmashell'; [ -s $V/a1-bureau.png ] || { kill $(jobs -p); exit 1; }
 script 'print("theme " + theme + "\n"); for (const p of panels()) print(p.height + " " + p.widgets().map(w => w.type).join(" ") + "\n")'
 konsole >/dev/null 2>&1 & dolphin >/dev/null 2>&1 & sleep 9; konsole >/dev/null 2>&1 & sleep 6; photo a2-fenetres
 notify-send -a "MyMail" -i mail-unread "Nouveau message" "Ta réservation est confirmée pour samedi." &
@@ -32,5 +32,14 @@ sleep 0.12; photo c1-ouvre; sleep 2; photo c2-centre
 kill $(jobs -p) 2>/dev/null; kill $PPID
 X
 chmod 755 /tmp/dedans.sh
-runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 LANG=fr_FR.UTF-8 timeout 420 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | grep -v 'dbus-daemon' | tail -120
-grep -i "foxcyan\|qml" $V/plasma.txt | head -80; ls $V
+which gdb coredumpctl
+essai() { # nom, réglages
+    [ -s $V/a2-fenetres.png ] && return; echo "=== $1"; n=$1; shift
+    runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LANG=fr_FR.UTF-8 "$@" timeout 300 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | grep -v 'dbus-daemon' | tail -60
+    mv $V/plasma.txt $V/plasma-$n.txt; rm -rf /run/user/1000/*
+}
+essai peintre KWIN_COMPOSE=Q
+chmod 600 /dev/dri/*
+essai sansdri LIBGL_ALWAYS_SOFTWARE=1
+essai sansdri2 KWIN_COMPOSE=O2 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe
+ls $V; cat $V/plasma-*.txt | grep -i "foxcyan\|qml" | head -80

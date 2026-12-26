@@ -80,8 +80,8 @@ PlasmoidItem {
         property bool etait: false
         onPressed: etait = root.expanded
         onClicked: root.expanded = !etait
-        Rectangle { anchors.fill: parent; anchors.margins: 3; radius: 8; color: root.expanded ? "#1f00e5ff" : bouton.containsMouse ? "#1400e5ff" : "transparent"; Behavior on color { ColorAnimation { duration: 120 } } }
-        Kirigami.Icon { anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.62); height: width; source: "foxcyanos-demarrer"; scale: bouton.pressed ? 0.86 : 1; Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } } }
+        Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 11; color: root.expanded ? "#3300e5ff" : "#1f9ff4ff"; opacity: root.expanded || bouton.containsMouse ? 1 : 0; Behavior on opacity { NumberAnimation { duration: 160 } } Behavior on color { ColorAnimation { duration: 160 } } }
+        Kirigami.Icon { anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.62); height: width; source: "foxcyanos-demarrer"; scale: bouton.pressed ? 0.84 : bouton.containsMouse ? 1.12 : 1; rotation: root.expanded ? 90 : 0; Behavior on scale { NumberAnimation { duration: 220; easing.type: Easing.OutBack } } Behavior on rotation { NumberAnimation { duration: 340; easing.type: Easing.OutCubic } } }
     }
 
     component Tuile: QQC.ItemDelegate {
