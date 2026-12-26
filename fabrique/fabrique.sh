@@ -102,8 +102,11 @@ ls /usr/share/applications | grep -i 'lutris\|konsole\|bazaar'
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
 command -v mokutil grub2-editenv grub2-script-check konsole; 
 # la clé proposée à la carte mère doit être celle qui signe vraiment ce noyau
+curl -fsSL --retry 5 --retry-all-errors https://github.com/ublue-os/akmods/raw/main/certs/public_key.der -o /usr/share/foxcyanos/secureboot.der; chmod 0644 /usr/share/foxcyanos/secureboot.der
 command -v sbverify >/dev/null || dnf5 -y install sbsigntools
-openssl x509 -inform der -in /usr/share/foxcyanos/secureboot.der -out /tmp/cle.pem; sbverify --list /usr/lib/modules/*/vmlinuz | sed 's/^/FOXCYAN signature : /'; sbverify --cert /tmp/cle.pem "$(ls /usr/lib/modules/*/vmlinuz | tail -1)" systemctl cat ostree-finalize-staged.service | sed 's/^/FOXCYAN fin : /'
+openssl x509 -inform der -in /usr/share/foxcyanos/secureboot.der -out /tmp/cle.pem; openssl x509 -in /tmp/cle.pem -noout -subject -enddate
+for v in /usr/lib/modules/*/vmlinuz; do sbverify --list "$v" | sed 's/^/FOXCYAN signature : /'; sbverify --cert /tmp/cle.pem "$v"; done
+systemctl cat ostree-finalize-staged.service | sed 's/^/FOXCYAN fin : /'
 # l'appli Mises à jour (+ et −)
 verif() { python3 -c 'import cairo, gi; gi.require_version("Gtk", "4.0"); gi.require_foreign("cairo"); from gi.repository import Gtk'; }
 verif || { dnf5 -y install gtk4 python3-gobject python3-cairo; verif; }
