@@ -38,8 +38,6 @@ essai() { # nom, réglages
     runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LANG=fr_FR.UTF-8 "$@" timeout 300 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | grep -v 'dbus-daemon' | tail -60
     mv $V/plasma.txt $V/plasma-$n.txt; rm -rf /run/user/1000/*
 }
-essai peintre KWIN_COMPOSE=Q
-chmod 600 /dev/dri/*
-essai sansdri LIBGL_ALWAYS_SOFTWARE=1
-essai sansdri2 KWIN_COMPOSE=O2 LIBGL_ALWAYS_SOFTWARE=1 GALLIUM_DRIVER=softpipe
-ls $V; cat $V/plasma-*.txt | grep -i "foxcyan\|qml" | head -80
+sed -i 's/kwin_wayland --virtual/gdb -batch -ex "handle SIGPIPE nostop noprint" -ex run -ex bt --args kwin_wayland --virtual/' /dev/null
+G=1; essai() { :; }
+runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LANG=fr_FR.UTF-8 timeout 400 dbus-run-session -- gdb -batch -ex "set debuginfod enabled off" -ex "handle SIGPIPE nostop noprint" -ex run -ex bt --args kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | grep -v "dbus-daemon\|New Thread\|Thread.*exited" | tail -90

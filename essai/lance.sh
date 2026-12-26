@@ -10,6 +10,7 @@ if [[ "$o" == @* ]]; then
   t=$(printf 'd /etc/plasmalogin.conf.d 0755 root root -\nf /etc/plasmalogin.conf.d/essai.conf 0644 root root - [Autologin]\\nUser=foxy\\nSession=plasma.desktop\\n\nd /var/home/foxy 0700 foxy foxy -\n' | base64 -w0)
   e=$(printf '[Unit]\nWants=network-online.target\nAfter=network-online.target\nConditionPathExists=!/var/essai\n[Service]\nType=oneshot\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "touch /var/essai; bootc upgrade --check; bootc switch ghcr.io/foxy83/foxcyanos-nvidia-open:stable && echo ESSAI-BASCULE-BONNE; bootc status; sync; systemctl reboot"\n' | base64 -w0)
   if [[ "$s0" == @sansechec ]]; then e=$(printf '[Service]\nType=exec\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "sleep 100; echo ESSAI-LIGNE; cat /proc/cmdline; if [ ! -e /var/essai ]; then cat /boot/grub2/custom.cfg; touch /var/essai; /usr/libexec/foxcyanos/demarrage sansechec; grub2-editenv /boot/grub2/grubenv list; sync; systemctl reboot; else sleep 25; grub2-editenv /boot/grub2/grubenv list; systemctl --failed --no-pager; ls -la /dev/dri; ls /var/home/foxy/.cache/foxcyanos/sans-echec/config; systemctl --user -M foxy@ show-environment | grep -E \\"XDG_CONFIG|LIBGL\\"; if [ ! -e /var/essai2 ]; then sleep 45; touch /var/essai2; systemctl reboot; fi; fi"\n' | base64 -w0); fi
+  if [[ "$s0" == @bureau ]]; then e=$(printf '[Service]\nType=exec\nExecStart=/usr/libexec/essai-scene\n' | base64 -w0); fi
   w=$(printf '[Unit]\nWants=essai.service\n' | base64 -w0)
   c=(-smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.essai.service=$e" -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$w" -smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi
@@ -20,6 +21,16 @@ qemu-system-x86_64 -enable-kvm -cpu host -smp 4 -m 9G -machine q35${SB:+,smm=on}
   -drive file=disque.img,format=raw,if=virtio,cache=unsafe -nic user,model=virtio-net-pci -device qemu-xhci -device usb-tablet \
   -monitor unix:mon.sock,server,nowait -qmp unix:qmp.sock,server,nowait -serial file:vues/${P:-a}serie.txt "${c[@]}" $o &
 q=$!; d=$SECONDS
+photo() { echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 0.6; convert v.ppm "vues/$1.jpg"; }
+if [[ "${s0:-}" == @bureau ]]; then # la scène demande elle-même ses photos et ses gestes
+  n=0
+  while ((SECONDS - d < 900)) && kill -0 $q; do
+    mapfile -t l < <(tr -d '\r' < "vues/${P:-a}serie.txt" | grep -ao "ESSAI-[A-Z]* *[a-zA-Z0-9,+-]*")
+    while ((n < ${#l[@]})); do case "${l[n]}" in *PHOTO*) photo "${l[n]#* }";; *GESTE*) python3 "$(dirname "$0")/geste.py" "${l[n]#* }";; *FINI*) break 2;; esac; n=$((n + 1)); done
+    sleep 0.15
+  done
+  photo fin; set --
+fi
 for x in "$@"; do
   s=${x%%:*}; while ((SECONDS - d < s)); do sleep 1; done
   if [[ "$x" == *:* ]]; then python3 "$(dirname "$0")/geste.py" "${x#*:}"; sleep 1; fi
