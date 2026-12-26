@@ -10,12 +10,12 @@ cd ~; export XDG_CURRENT_DESKTOP=KDE KDE_FULL_SESSION=true KDE_SESSION_VERSION=6
 kwriteconfig6 --file kdeglobals --group KDE --key LookAndFeelPackage fr.foxcyan.os.desktop
 kbuildsycoca6 >/dev/null 2>&1
 dbus-update-activation-environment --all 2>/dev/null
-plasma-apply-lookandfeel -a fr.foxcyan.os.desktop 2>&1 | tail -3
+date; timeout 40 plasma-apply-lookandfeel -a fr.foxcyan.os.desktop 2>&1 | tail -3
 kactivitymanagerd >/dev/null 2>&1 & 
-kded6 >/dev/null 2>&1 &
+date
 (plasmashell 2>&1 | grep -v "^$" > $V/plasma.txt) &
-photo() { spectacle -b -n -f -o "$V/$1.png" >/dev/null 2>&1; for k in 1 2 3 4 5 6 7 8; do [ -s "$V/$1.png" ] && break; sleep 0.5; done; }
-script() { busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>&1 | head -c 1500; echo; }
+photo() { date +%T; spectacle -b -n -f -o "$V/$1.png" >/dev/null 2>&1; for k in 1 2 3 4 5 6 7 8; do [ -s "$V/$1.png" ] && break; sleep 0.5; done; }
+script() { busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s "$1" 2>&1 | head -c 1500; echo; }
 sleep 22; photo a1-bureau
 script 'print("theme " + theme + "\n"); for (const p of panels()) print(p.height + " " + p.widgets().map(w => w.type).join(" ") + "\n")'
 konsole >/dev/null 2>&1 & dolphin >/dev/null 2>&1 & sleep 9; konsole >/dev/null 2>&1 & sleep 6; photo a2-fenetres
@@ -24,13 +24,13 @@ sleep 0.25; photo b1-arrivee; sleep 1
 notify-send -a "FoxcyanOS" -i system-software-update -A maj="Redémarrer" -A tard="Plus tard" "Mise à jour prête" "FoxcyanOS 0.5 s’installera au prochain démarrage." &
 notify-send -a "MyMusic" -u critical -i dialog-warning "Batterie faible" "Il reste 8 % : branche ton ordinateur." &
 sleep 1.6; photo b2-trois; sleep 8; photo b3-apres
-busctl --user call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation
+busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.freedesktop.Notifications /org/freedesktop/Notifications org.freedesktop.Notifications GetServerInformation
 script 'for (const p of panels()) for (const w of p.widgets()) if (w.type === "fr.foxcyan.notifs") w.globalShortcut = "Meta+N";'
 kwriteconfig6 --file kwinrc --group x --key y z
-busctl --user call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component invokeShortcut s "$(busctl --user call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component shortcutNames | grep -o 'activate widget [0-9]*' | tail -1)" 2>&1; busctl --user call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component shortcutNames | tr '"' '\n' | grep -i widget
+busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component invokeShortcut s "$(busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component shortcutNames | grep -o 'activate widget [0-9]*' | tail -1)" 2>&1; busctl --address="$DBUS_SESSION_BUS_ADDRESS" call org.kde.kglobalaccel /component/plasmashell org.kde.kglobalaccel.Component shortcutNames | tr '"' '\n' | grep -i widget
 sleep 0.12; photo c1-ouvre; sleep 2; photo c2-centre
 kill $(jobs -p) 2>/dev/null; kill $PPID
 X
 chmod 755 /tmp/dedans.sh
-runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 LANG=fr_FR.UTF-8 timeout 240 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | tail -80
+runuser -u foxy -- env HOME=/home/foxy USER=foxy V=$V XDG_RUNTIME_DIR=/run/user/1000 KWIN_SCREENSHOT_NO_PERMISSION_CHECKS=1 KWIN_WAYLAND_NO_PERMISSION_CHECKS=1 LIBGL_ALWAYS_SOFTWARE=1 LANG=fr_FR.UTF-8 timeout 420 dbus-run-session -- kwin_wayland --virtual --width 1600 --height 900 --no-lockscreen "bash /tmp/dedans.sh" 2>&1 | grep -v 'dbus-daemon' | tail -120
 grep -i "foxcyan\|qml" $V/plasma.txt | head -80; ls $V
