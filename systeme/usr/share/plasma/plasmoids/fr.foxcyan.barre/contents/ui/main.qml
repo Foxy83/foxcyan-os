@@ -301,8 +301,8 @@ PlasmoidItem {
         property int rang: -1
         property var liste: []
         visible: false
-        implicitWidth: liste.length ? cartes.implicitWidth + 16 : seul.implicitWidth + 24
-        implicitHeight: liste.length ? cartes.implicitHeight + 16 : seul.implicitHeight + 14
+        implicitWidth: liste.length ? cartes.implicitWidth + 4 : seul.implicitWidth + 24
+        implicitHeight: liste.length ? cartes.implicitHeight + 4 : seul.implicitHeight + 14
         Layout.minimumWidth: implicitWidth; Layout.minimumHeight: implicitHeight
         Layout.maximumWidth: implicitWidth; Layout.maximumHeight: implicitHeight
         Text { id: seul; visible: !apercu.liste.length; anchors.centerIn: parent; text: apercu.nom; textFormat: Text.PlainText; color: root.texte; font: Kirigami.Theme.defaultFont }

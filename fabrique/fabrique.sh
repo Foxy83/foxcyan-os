@@ -26,7 +26,11 @@ kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key
 for x in application/x-ms-dos-executable application/x-msdos-program application/vnd.microsoft.portable-executable application/x-msdownload application/x-msi application/x-ms-installer application/x-dosexec; do
   kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$x" fr.foxcyan.windows.desktop
 done
-for f in systemsettings org.kde.dolphin org.kde.plasma-systemmonitor; do [[ -f /usr/share/applications/$f.desktop ]] && kwriteconfig6 --file "/usr/share/applications/$f.desktop" --group "Desktop Entry" --key NoDisplay true; done
+for f in systemsettings org.kde.plasma-systemmonitor; do [[ -f /usr/share/applications/$f.desktop ]] && kwriteconfig6 --file "/usr/share/applications/$f.desktop" --group "Desktop Entry" --key NoDisplay true; done
+# MyFiles est le seul gestionnaire de fichiers. Rien d'important ne doit partir avec l'ancien.
+if rpm -q dolphin; then rpm -qa --qf '%{NAME}\n' | sort > /tmp/avant; dnf5 -y remove --no-autoremove dolphin; rpm -qa --qf '%{NAME}\n' | sort > /tmp/apres; comm -23 /tmp/avant /tmp/apres | sed 's/^/FOXCYAN retiré : /'; rpm -q plasma-desktop plasma-workspace kio-extras kde-cli-tools xdg-desktop-portal-kde; fi
+! command -v dolphin; rm -f /usr/share/kglobalaccel/org.kde.dolphin.desktop /usr/share/dbus-1/services/org.kde.dolphin.FileManager1.service
+mkdir -p /usr/share/kglobalaccel; ln -sf ../applications/fr.foxcyan.fichiers.desktop /usr/share/kglobalaccel/fr.foxcyan.fichiers.desktop # Windows + E
 command -v umu-run || dnf5 -y install umu-launcher || true
 command -v umu-run
 for x in kdialog notify-send lspci; do command -v "$x"; done
@@ -87,7 +91,7 @@ cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcy
 # le centre de notifications de FoxcyanOS prend la place de celui d'origine : deux à la fois afficheraient tout en double
 rm /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
 for m in taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
-for f in fr.foxcyan.barre fr.foxcyan.notifs; do test -f "/usr/share/plasma/plasmoids/$f/contents/ui/main.qml"; done
+for f in fr.foxcyan.barre fr.foxcyan.notifs fr.foxcyan.maj; do test -f "/usr/share/plasma/plasmoids/$f/contents/ui/main.qml"; done
 
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
 rm -f /etc/skel/.config/autostart/{bazzite-portal,steam}.desktop /etc/xdg/autostart/bazzite-announcement.desktop /etc/profile.d/verify_motd.sh /usr/share/fish/vendor_conf.d/bazzite-verify-image.fish
@@ -104,6 +108,18 @@ grep -l '^Name.*Portal\|^Name.*Bazzite' /usr/share/applications/*.desktop | sed 
 ls /usr/share/applications | grep -i 'lutris\|konsole\|bazaar'
 
 # ---- services ----
+# aucune mise à jour automatique : on cherche toutes les heures, on prévient, et c'est tout
+for u in uupd.timer uupd.service rpm-ostreed-automatic.timer bootc-fetch-apply-updates.timer bootc-fetch-apply-updates.service flatpak-system-update.timer ublue-update.timer dnf5-automatic.timer brew-upgrade.timer brew-update.timer packagekit-offline-update.service; do
+  [[ -e /usr/lib/systemd/system/$u || -e /etc/systemd/system/$u ]] && { echo "FOXCYAN automatique coupé : $u"; systemctl disable "$u" || true; systemctl mask "$u"; } || true
+done
+for u in flatpak-user-update.timer ublue-user-setup-update.timer; do [[ -e /usr/lib/systemd/user/$u ]] && systemctl --global mask "$u" || true; done
+rm -f /etc/xdg/autostart/org.kde.discover.notifier.desktop
+[[ -f /etc/rpm-ostreed.conf ]] && sed -i -E 's/^#?AutomaticUpdatePolicy=.*/AutomaticUpdatePolicy=none/' /etc/rpm-ostreed.conf
+systemctl list-unit-files '*updat*' '*upgrad*' '*uupd*' --no-pager | sed 's/^/FOXCYAN maj : /'; grep -rln 'uupd\|bootc upgrade\|rpm-ostree upgrade' /usr/lib/systemd /etc/systemd 2>/dev/null | sed 's/^/FOXCYAN maj encore : /' || true
+command -v skopeo || dnf5 -y install skopeo; command -v bootc rpm-ostree notify-send
+bash /ctx/fabrique/paquets.sh | tee /usr/share/foxcyanos/paquets.json; jq -e . /usr/share/foxcyanos/paquets.json; jq -e --arg v "$VERSION" 'map(select(.version == $v)) | length == 1' /usr/share/foxcyanos/nouveautes.json
+chmod 0644 /usr/share/foxcyanos/{paquets,nouveautes}.json
+systemctl enable foxcyanos-maj.timer
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
 command -v mokutil grub2-editenv grub2-script-check konsole; 
 # la clé proposée à la carte mère doit être celle qui signe vraiment ce noyau
@@ -112,10 +128,10 @@ command -v sbverify >/dev/null || dnf5 -y install sbsigntools
 openssl x509 -inform der -in /usr/share/foxcyanos/secureboot.der -out /tmp/cle.pem; openssl x509 -in /tmp/cle.pem -noout -subject -enddate
 for v in /usr/lib/modules/*/vmlinuz; do sbverify --list "$v" | sed 's/^/FOXCYAN signature : /'; sbverify --cert /tmp/cle.pem "$v"; done
 systemctl cat ostree-finalize-staged.service | sed 's/^/FOXCYAN fin : /'
-# l'appli Mises à jour (+ et −)
+# l'appli Mises à jour
 verif() { python3 -c 'import cairo, gi; gi.require_version("Gtk", "4.0"); gi.require_foreign("cairo"); from gi.repository import Gtk'; }
 verif || { dnf5 -y install gtk4 python3-gobject python3-cairo; verif; }
-python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj /usr/bin/foxcyanos-demarrage /usr/libexec/foxcyanos/demarrage; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
+python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj /usr/bin/foxcyanos-demarrage /usr/libexec/foxcyanos/demarrage /usr/libexec/foxcyanos/montre-dossier; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
 bootc upgrade --help | head -40; bootc status --help | head -30
 
 # ---- écran de démarrage, à mettre dans l'image de démarrage du noyau ----

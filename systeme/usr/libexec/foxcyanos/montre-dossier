@@ -1,0 +1,22 @@
+#!/usr/bin/python3 -I
+"""« Afficher dans le dossier » des autres applis : ouvre MyFiles au bon endroit (org.freedesktop.FileManager1)."""
+import os, subprocess, sys
+import gi
+from gi.repository import Gio, GLib
+XML = """<node><interface name="org.freedesktop.FileManager1"><method name="ShowFolders"><arg type="as" direction="in"/><arg type="s" direction="in"/></method><method name="ShowItems"><arg type="as" direction="in"/><arg type="s" direction="in"/></method><method name="ShowItemProperties"><arg type="as" direction="in"/><arg type="s" direction="in"/></method></interface></node>"""
+b = GLib.MainLoop(); fin = 0
+def tard():
+    global fin
+    if fin: GLib.source_remove(fin)
+    fin = GLib.timeout_add_seconds(30, lambda: (b.quit(), False)[1])
+def appel(c, qui, chemin, itf, m, args, inv):
+    vus = []
+    for u in args.unpack()[0][:20]:
+        f = Gio.File.new_for_uri(u).get_path()
+        if not f: continue
+        d = f if m == "ShowFolders" and os.path.isdir(f) else os.path.dirname(f.rstrip("/")) or "/"
+        if os.path.isdir(d) and d not in vus: vus.append(d)
+    for d in vus[:5]: subprocess.Popen(["/usr/bin/mysurf", "--appli", "fichiers", d], start_new_session=True)
+    inv.return_value(None); tard()
+Gio.bus_own_name(Gio.BusType.SESSION, "org.freedesktop.FileManager1", Gio.BusNameOwnerFlags.NONE, lambda c, n: c.register_object("/org/freedesktop/FileManager1", Gio.DBusNodeInfo.new_for_xml(XML).interfaces[0], appel, None, None), None, lambda *_: b.quit())
+tard(); b.run()

@@ -11,3 +11,4 @@ StartupWMClass=fr.foxcyan.fichiers
 Categories=System;FileManager;
 MimeType=inode/directory;
 Keywords=fichiers;dossiers;explorateur;
+X-KDE-Shortcuts=Meta+E

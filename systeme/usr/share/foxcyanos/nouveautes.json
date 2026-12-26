@@ -1,0 +1,21 @@
+[
+  { "version": "0.5", "titre": "Nouvelle barre, mode sans échec", "points": [
+    "Barre d’applications refaite : dégradé cyan sombre, icônes qui se soulèvent, aperçu des fenêtres en direct",
+    "Centre de notifications animé, avec « Ne pas déranger » pour 1 heure, 4 heures ou jusqu’au lendemain",
+    "Mode sans échec dans le menu de démarrage, proposé tout seul après trois démarrages ratés",
+    "Page de dépannage et réglage du démarrage sécurisé (Secure Boot)",
+    "MyFiles est le seul gestionnaire de fichiers, il s’ouvre avec Windows + E",
+    "Plus aucune mise à jour automatique : tu es prévenu, et c’est toi qui décides",
+    "MyBuild : compile un projet MyGit directement sur ton PC" ] },
+  { "version": "0.4", "titre": "Un bureau à nous", "points": [
+    "Menu Démarrer Foxcyan, barre au centre et nouveaux bords de fenêtre",
+    "Applis Foxcyan : fichiers, paramètres, gestionnaire des tâches, capteurs, lumières et débit",
+    "Les programmes Windows (.exe) s’ouvrent d’un double clic",
+    "Tout le système en français" ] },
+  { "version": "0.3", "titre": "Premier démarrage soigné", "points": [
+    "Menu de démarrage noir et cyan", "Écran d’accueil, code QR et heure juste dès le début", "Verr. Num. allumé dès la connexion" ] },
+  { "version": "0.2", "titre": "Installeur Foxcyan", "points": [
+    "Installeur refait, avec ton Foxcyan ID", "Mises à jour en un clic avec + et −", "Clavier français réglé tout seul" ] },
+  { "version": "0.1", "titre": "Première version", "points": [
+    "MySurf et Steam déjà prêts", "Une seule image pour les cartes Nvidia, AMD et Intel" ] }
+]

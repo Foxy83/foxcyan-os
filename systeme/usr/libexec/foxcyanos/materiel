@@ -13,6 +13,7 @@ if grep -qi nvidia <<< "$carte"; then
     legacy) voulu=foxcyanos-nvidia ;;
   esac
 fi
+[[ ! -e "$etat/gel" ]] || exit 0 # versions gelées : rien ne change
 if [[ "$voulu" != "$EDITION" ]]; then
   mkdir -p /run/foxcyanos; echo telechargement > /run/foxcyanos/pilotes; chmod 0644 /run/foxcyanos/pilotes
   bootc switch "${REGISTRE}/${voulu}:stable"

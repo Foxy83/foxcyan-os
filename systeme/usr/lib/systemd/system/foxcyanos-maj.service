@@ -1,0 +1,10 @@
+[Unit]
+Description=FoxcyanOS : y a-t-il une nouvelle version ? (ne télécharge et n'installe rien)
+ConditionKernelCommandLine=!rd.live.image
+Wants=network-online.target
+After=network-online.target
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/foxcyanos/maj veille
+Nice=10

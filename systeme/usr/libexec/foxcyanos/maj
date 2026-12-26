@@ -1,43 +1,121 @@
 #!/usr/bin/python3 -I
-"""Partie administrateur de l'appli Mises à jour. maj etat | cherche | installe | retour"""
-import json, os, subprocess, sys
-PAUSE = "/var/lib/foxcyanos/pause"
+"""Mises à jour de FoxcyanOS, partie administrateur. Rien ne s'installe sans qu'on l'ait demandé.
+maj etat | cherche   état des versions, sans ou avec recherche d'une nouvelle
+maj installe         télécharge et prépare la nouvelle version (elle sert au prochain démarrage)
+maj retour           prépare le retour à la version d'avant
+maj annule           oublie la version préparée, on garde l'actuelle
+maj gele JOURS       plus de recherche ni d'annonce pendant JOURS jours (0 : jusqu'à nouvel ordre)
+maj degele           remet la recherche en route
+maj veille | travaille   lancés par le système
+"""
+import glob, json, os, re, subprocess, sys, tempfile, time
+ETAT = "/run/foxcyanos/maj.json"; GEL = "/var/lib/foxcyanos/gel"; ICI = "/usr/share/foxcyanos"
+
+def lit(f, d=None):
+    try:
+        with open(f, encoding="utf-8") as x: return json.load(x)
+    except (OSError, ValueError): return d
+def pose(f, o, mode=0o644):
+    os.makedirs(os.path.dirname(f), exist_ok=True); d, t = tempfile.mkstemp(dir=os.path.dirname(f))
+    with os.fdopen(d, "w", encoding="utf-8") as x: json.dump(o, x, ensure_ascii=False)
+    os.chmod(t, mode); os.replace(t, f)
 def dit(**k): print(json.dumps(k, ensure_ascii=False), flush=True)
+
+def gel():
+    """None, ou la fin du gel en secondes (0 : sans fin). Un gel fini s'efface tout seul."""
+    g = lit(GEL)
+    if not isinstance(g, dict): return None
+    f = g.get("fin", 0)
+    if f and f < time.time():
+        try: os.remove(GEL)
+        except OSError: pass
+        return None
+    return f
+
+def notes(version, histoire=None):
+    n = re.match(r"\d+(?:\.\d+)*?(?=\.\d{8}|$)", version or "")
+    for e in histoire or lit(ICI + "/nouveautes.json", []):
+        if n and e.get("version") == n[0]: return {"titre": e.get("titre", ""), "points": e.get("points", [])}
+    return {"titre": "", "points": []}
+
 def image(d):
     i = (d or {}).get("image") or {}
-    return {"version": i.get("version") or "", "date": i.get("timestamp") or "", "empreinte": i.get("imageDigest") or ""} if i else None
-def etat():
-    s = json.loads(subprocess.run(["bootc", "status", "--json"], check=True, capture_output=True, text=True).stdout)["status"]; b = s.get("booted") or {}; c = b.get("cachedUpdate") or None
-    ici = image(b); n = {"version": c.get("version") or "", "date": c.get("timestamp") or "", "empreinte": c.get("imageDigest") or ""} if c else None
-    if n and ici and n["empreinte"] == ici["empreinte"]: n = None
-    dit(t="etat", ici=ici, neuf=n, prete=image(s.get("staged")), avant=image(s.get("rollback")), retour=bool(s.get("rollbackQueued")), pause=os.path.exists(PAUSE))
-def lance(*a):
-    r = subprocess.run(a, capture_output=True, text=True)
-    if r.returncode: dit(t="erreur", texte=(r.stderr or r.stdout).strip()[-400:]); sys.exit(1)
-def installe():
-    try: os.remove(PAUSE)
-    except FileNotFoundError: pass
-    l, e = os.pipe(); p = subprocess.Popen(["bootc", "upgrade", "--progress-fd", str(e)], pass_fds=[e], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True); os.close(e); der = -1
-    with os.fdopen(l) as f:
-        for x in f:
-            try: j = json.loads(x)
-            except ValueError: continue
-            g = lambda *n: next((j[k] for k in n if isinstance(j.get(k), (int, float))), 0); tache = j.get("task", "")
-            tt = g("bytesTotal", "bytes_total") or 0; fait = g("bytes")
-            if not tt: tt, fait = g("stepsTotal", "steps_total"), g("steps")
-            if not tt: continue
-            q = min(1, fait / tt); v = round((q * .8 if tache == "pulling" else .8 + q * .12 if tache == "importing" else .92 + q * .07) * 100)
-            if v > der: der = v; dit(t="avance", v=v, tache=tache)
-    err = p.stderr.read(); p.wait()
-    if p.returncode:
-        if "progress-fd" in err: lance("bootc", "upgrade")
-        else: dit(t="erreur", texte=err.strip()[-400:]); sys.exit(1)
-def principal():
-    a = sys.argv[1] if len(sys.argv) == 2 else ""
-    if a not in ("etat", "cherche", "installe", "retour"): sys.exit("maj etat | cherche | installe | retour")
-    if a == "cherche": lance("bootc", "upgrade", "--check")
-    if a == "installe": installe()
-    if a == "retour":
-        lance("bootc", "rollback"); os.makedirs("/var/lib/foxcyanos", exist_ok=True); open(PAUSE, "w").close()
-    etat()
-principal()
+    if not i: return None
+    r = {"version": i.get("version") or "", "date": i.get("timestamp") or "", "empreinte": i.get("imageDigest") or ""}
+    c = ((d.get("ostree") or {}).get("checksum")) or ""; racine = next(iter(glob.glob("/ostree/deploy/*/deploy/%s.*/usr/share/foxcyanos" % c)), "") if re.fullmatch(r"[0-9a-f]{64}", c) else ""
+    r.update(notes(r["version"], (lit(racine + "/nouveautes.json") if racine else None) or None)); r["paquets"] = lit(racine + "/paquets.json", {}) if racine else {}
+    return r
+
+def suivante(c, adresse):
+    """Ce qu'apporte la prochaine version : écrit dans les étiquettes de l'image, lisibles sans la télécharger."""
+    n = {"version": c.get("version") or "", "date": c.get("timestamp") or "", "empreinte": c.get("imageDigest") or "", "titre": "", "points": [], "paquets": {}}
+    avant = (lit(ETAT, {}) or {}).get("neuf") or {}
+    if avant.get("empreinte") == n["empreinte"] and avant.get("lu"): return avant
+    base = re.sub(r"(:[\w.-]+|@sha256:[0-9a-f]+)$", "", adresse or "")
+    if re.fullmatch(r"[\w./-]+", base) and re.fullmatch(r"sha256:[0-9a-f]{64}", n["empreinte"]):
+        try:
+            l = ((json.loads(subprocess.run(["skopeo", "inspect", "--config", "docker://%s@%s" % (base, n["empreinte"])], capture_output=True, text=True, timeout=60, check=True).stdout).get("config") or {}).get("Labels")) or {}
+            x = json.loads(l.get("fr.foxcyan.nouveautes") or "{}"); n["titre"] = str(x.get("titre", ""))[:120]; n["points"] = [str(p)[:300] for p in x.get("points", [])][:20]
+            n["paquets"] = {str(k)[:40]: str(v)[:40] for k, v in json.loads(l.get("fr.foxcyan.paquets") or "{}").items()}; n["lu"] = True
+        except (OSError, ValueError, subprocess.SubprocessError, AttributeError): pass
+    return n
+
+def occupe(): return subprocess.run(["systemctl", "is-active", "--quiet", "foxcyanos-maj-travail"]).returncode == 0
+
+def etat(cherche=False, erreur=""):
+    s = json.loads(subprocess.run(["bootc", "status", "--json"], check=True, capture_output=True, text=True).stdout)["status"]; b = s.get("booted") or {}; c = b.get("cachedUpdate") or None; ici = image(b); g = gel()
+    adresse = (((b.get("image") or {}).get("image")) or {}).get("image") or ""
+    neuf = suivante(c, adresse) if c and ici and c.get("imageDigest") != ici["empreinte"] else None
+    vieux = lit(ETAT, {}) or {}
+    e = {"t": "etat", "ici": ici, "neuf": neuf, "prete": image(s.get("staged")), "avant": image(s.get("rollback")), "retour": bool(s.get("rollbackQueued")), "gel": g, "erreur": erreur,
+         "verifie": int(time.time()) if cherche and not erreur else vieux.get("verifie", 0), "avance": vieux.get("avance") if occupe() else None}
+    if e["prete"] and neuf and neuf["empreinte"] == e["prete"]["empreinte"]: e["prete"] = neuf
+    if not os.geteuid(): pose(ETAT, e)
+    return e
+
+def verifie(): # demande au registre s'il y a mieux, sans rien télécharger d'autre qu'une fiche
+    r = subprocess.run(["bootc", "upgrade", "--check"], capture_output=True, text=True); return "" if not r.returncode else "reseau"
+def avance(v, tache=""):
+    e = lit(ETAT, {}) or {}; e["avance"] = None if v is None else {"v": v, "tache": tache}; pose(ETAT, e)
+
+def travaille(quoi):
+    """Dans son propre service : fermer la fenêtre n'arrête rien."""
+    err = ""
+    try:
+        if quoi == "installe":
+            avance(0, "prepare"); l, d = os.pipe(); p = subprocess.Popen(["bootc", "upgrade", "--progress-fd", str(d)], pass_fds=[d], stdout=subprocess.DEVNULL, stderr=subprocess.PIPE, text=True); os.close(d); der = -1
+            with os.fdopen(l) as f:
+                for x in f:
+                    try: j = json.loads(x)
+                    except ValueError: continue
+                    n = lambda *c: next((j[k] for k in c if isinstance(j.get(k), (int, float))), 0); tache = j.get("task", ""); tt = n("bytesTotal", "bytes_total") or 0; fait = n("bytes")
+                    if not tt: tt, fait = n("stepsTotal", "steps_total"), n("steps")
+                    if not tt: continue
+                    q = min(1, fait / tt); v = round((q * .8 if tache == "pulling" else .8 + q * .12 if tache == "importing" else .92 + q * .07) * 100)
+                    if v > der: der = v; avance(v, tache)
+            err = p.stderr.read(); p.wait(); err = err.strip()[-400:] if p.returncode else ""
+            if "progress-fd" in err: r = subprocess.run(["bootc", "upgrade"], capture_output=True, text=True); err = (r.stderr or "?").strip()[-400:] if r.returncode else ""
+        else:
+            avance(0, quoi); r = subprocess.run(["bootc", "rollback"] if quoi == "retour" else ["rpm-ostree", "cleanup", "--pending"], capture_output=True, text=True); err = (r.stderr or r.stdout or "?").strip()[-400:] if r.returncode else ""
+    except OSError as x: err = str(x)
+    avance(None); etat(erreur=err)
+
+def service(quoi):
+    if quoi == "installe" and gel() is not None: dit(t="erreur", texte="gel"); sys.exit(1)
+    if occupe(): dit(t="erreur", texte="deja"); sys.exit(1)
+    avance(0, quoi); r = subprocess.run(["systemd-run", "--quiet", "--collect", "--unit=foxcyanos-maj-travail", "--description=FoxcyanOS : " + quoi, "/usr/libexec/foxcyanos/maj", "travaille", quoi], capture_output=True, text=True)
+    if r.returncode: avance(None); dit(t="erreur", texte=r.stderr.strip()[-300:]); sys.exit(1)
+
+a = sys.argv[1:]
+if a == ["etat"]: dit(**etat())
+elif a == ["cherche"]: dit(**etat(True, verifie()))
+elif a == ["veille"]:
+    if gel() is None and not occupe(): etat(True, verifie())
+    else: etat()
+elif a in (["installe"], ["retour"], ["annule"]): service(a[0])
+elif len(a) == 2 and a[0] == "travaille" and a[1] in ("installe", "retour", "annule"): travaille(a[1])
+elif len(a) == 2 and a[0] == "gele" and re.fullmatch(r"\d{1,3}", a[1]): pose(GEL, {"fin": int(time.time()) + int(a[1]) * 86400 if int(a[1]) else 0}); dit(**etat())
+elif a == ["degele"]:
+    if os.path.exists(GEL): os.remove(GEL)
+    dit(**etat(True, verifie()))
+else: sys.exit(__doc__)

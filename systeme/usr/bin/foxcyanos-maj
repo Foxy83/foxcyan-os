@@ -1,111 +1,181 @@
 #!/usr/bin/python3
-"""Mises à jour de FoxcyanOS : + pour passer à la version suivante, − pour revenir à la précédente. Rien à taper."""
-import datetime, json, math, os, re, subprocess, sys, threading
-import cairo, gi
+"""Mises à jour de FoxcyanOS : ce qu'apportent la version d'avant, l'actuelle et la prochaine. Rien ne s'installe sans un clic."""
+import datetime, json, os, re, subprocess, sys, threading, time
+import gi
 gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
-from gi.repository import Gdk, Gio, GLib, Gtk
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
 
 AIDE = os.environ.get("FOXCYANOS_MAJ", "pkexec /usr/libexec/foxcyanos/maj").split()
-RENARD = os.environ.get("FOXCYANOS_LOGO", "/usr/share/foxcyanos/icones/256.png")
+ETAT = os.environ.get("FOXCYANOS_ETAT", "/run/foxcyanos/maj.json")
 MOIS = "janvier février mars avril mai juin juillet août septembre octobre novembre décembre".split()
 CSS = """
-window,window.background{background:radial-gradient(circle at 50% 34%,#07313c 0%,#04171d 46%,#02090c 100%);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
+window,window.background{background:linear-gradient(180deg,#06242d 0%,#03141a 42%,#02090c 100%);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
 headerbar{background:transparent;border:0;box-shadow:none;color:#eafcff;min-height:44px;}
 headerbar button{color:#d5f1f5;}
-.titre{font-size:33px;font-weight:800;letter-spacing:-1px;color:#fff;}
-.dit{font-size:16px;color:#b9d6dc;}
-.rond{min-width:84px;min-height:84px;padding:0;border-radius:99px;border:2px solid rgba(0,229,255,.5);background:rgba(4,24,31,.85);color:#00e5ff;box-shadow:none;transition:all 220ms cubic-bezier(.3,1.3,.4,1);}
-.rond:hover{background:rgba(0,229,255,.16);border-color:#00e5ff;box-shadow:0 0 30px rgba(0,229,255,.4);}
-.rond:active{background:rgba(0,229,255,.3);}
-.rond.vif{background:#00e5ff;border-color:#00e5ff;color:#00171c;box-shadow:0 0 34px rgba(0,229,255,.45);}
-.rond.vif:hover{background:#7df6ff;}
-.rond:disabled{opacity:.32;box-shadow:none;background:rgba(4,24,31,.6);border-color:rgba(0,229,255,.3);color:#00e5ff;}
-.rond:focus-visible,.pilule:focus-visible{outline:3px solid #fff;outline-offset:3px;}
-.nom{font-size:16px;font-weight:700;color:#fff;}
-.sous{font-size:14px;color:#9fbdc4;}
-.pilule{padding:12px 32px;border-radius:99px;border:0;background:#00e5ff;color:#00171c;font-size:16px;font-weight:700;box-shadow:0 0 28px rgba(0,229,255,.35);transition:all 200ms;}
-.pilule:hover{background:#7df6ff;}
+.titre{font-size:29px;font-weight:800;letter-spacing:-.6px;color:#fff;}
+.dit{font-size:15px;color:#b9d6dc;}
+.carte{padding:18px;border-radius:16px;border:1px solid rgba(0,229,255,.2);background:linear-gradient(180deg,rgba(13,48,60,.75),rgba(5,20,26,.8));}
+.carte.ici{border-color:rgba(0,229,255,.55);}
+.carte.neuve{border-color:#00e5ff;background:linear-gradient(180deg,rgba(0,110,128,.55),rgba(5,24,31,.85));box-shadow:0 0 30px rgba(0,229,255,.16);}
+.etiq{font-size:13px;font-weight:700;color:#9fbdc4;}
+.neuve .etiq,.ici .etiq{color:#00e5ff;}
+.version{font-size:25px;font-weight:800;color:#fff;}
+.sous{font-size:13px;color:#9fbdc4;}
+.sujet{font-size:15px;font-weight:700;color:#fff;}
+.point{font-size:14px;color:#d3e9ed;}
+.puce{min-width:6px;min-height:6px;border-radius:9px;background:#00e5ff;}
+.paquet{font-size:12.5px;color:#a9c9d0;}
+.change{color:#00e5ff;font-weight:700;}
+.ligne{padding:14px 18px;border-radius:14px;border:1px solid rgba(0,229,255,.16);background:rgba(8,32,40,.6);}
+.nom{font-size:15px;font-weight:700;color:#fff;}
+.alerte{color:#ffcf7a;}
+.pilule{padding:10px 24px;border-radius:99px;border:0;background:#00e5ff;background-image:none;color:#00171c;font-size:15px;font-weight:700;box-shadow:none;transition:all 180ms;}
+.pilule:hover{background:#7df6ff;box-shadow:0 0 22px rgba(0,229,255,.45);}
+.pilule:active{background:#00b8cc;}
+.creuse{padding:9px 20px;border-radius:99px;border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.07);background-image:none;color:#dffbff;font-weight:600;box-shadow:none;transition:all 180ms;}
+.creuse:hover{background:rgba(0,229,255,.18);border-color:#00e5ff;}
+.pilule:disabled,.creuse:disabled{opacity:.4;}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+progressbar trough{min-height:8px;border-radius:9px;background:#0b2a33;border:0;}
+progressbar progress{min-height:8px;border-radius:9px;border:0;background-image:linear-gradient(90deg,#0097a7,#00e5ff);}
+switch{background:#1d3f4a;border:0;}switch:checked{background:#ffcf7a;}switch slider{background:#eafcff;}
+scrollbar{background:transparent;}scrollbar slider{background:rgba(0,229,255,.35);}
 """
-
 def numero(v):
-    m = re.match(r"^(\d+(?:\.\d+)*?)\.(\d{8})(?:\.\d+)?$", v or "")
-    return (m[1], m[2]) if m else (v or "?", "")
-def jour(v, d=""):
-    j = numero(v)[1] or re.sub(r"\D", "", d or "")[:8]
+    m = re.match(r"^(\d+(?:\.\d+)*?)\.(\d{8})(?:\.\d+)?$", v or ""); return (m[1], m[2]) if m else (v or "?", "")
+def jour(i):
+    j = numero(i.get("version"))[1] or re.sub(r"\D", "", i.get("date") or "")[:8]
     try: x = datetime.date(int(j[:4]), int(j[4:6]), int(j[6:8]))
     except ValueError: return ""
-    return ("1er" if x.day == 1 else str(x.day)) + " " + MOIS[x.month - 1]
-def nom(i): return "" if not i else numero(i["version"])[0] + (" du " + jour(i["version"], i["date"]) if jour(i["version"], i["date"]) else "")
+    return "du " + ("1er" if x.day == 1 else str(x.day)) + " " + MOIS[x.month - 1] + ("" if x.year == datetime.date.today().year else " %d" % x.year)
+def nom(i): return (numero(i["version"])[0] + " " + jour(i)).strip() if i else ""
+def lab(t, c="", **k): return Gtk.Label(label=t, css_classes=c.split(), xalign=k.pop("xalign", 0), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, natural_wrap_mode=Gtk.NaturalWrapMode.NONE, **k)
+def but(t, c, f, **k): b = Gtk.Button(label=t, css_classes=[c], valign=Gtk.Align.CENTER, **k); b.connect("clicked", lambda *_: f()); return b
+def vide(b):
+    while (x := b.get_first_child()): b.remove(x)
 
 class Fenetre(Gtk.ApplicationWindow):
     def __init__(self, app):
-        super().__init__(application=app, title="Mises à jour", default_width=720, default_height=640, resizable=False)
-        self.e, self.occupe, self.vu, self.but, self.tour = None, "", 0.0, 0.0, 0.0
-        self.calme = not Gtk.Settings.get_default().get_property("gtk-enable-animations")
+        super().__init__(application=app, title="Mises à jour", default_width=1060, default_height=780)
+        self.set_size_request(380, 480); self.e = None; self.occupe = ""; self.faute = ""; self.applis = None; self.cle = None; self.essai = 0
         h = Gtk.HeaderBar(); h.set_title_widget(Gtk.Label(label="")); self.set_titlebar(h)
-        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, valign=Gtk.Align.CENTER, halign=Gtk.Align.CENTER, margin_bottom=44, spacing=0); self.set_child(b)
-        self.logo = cairo.ImageSurface.create_from_png(RENARD)
-        self.rond = Gtk.DrawingArea(content_width=230, content_height=230, halign=Gtk.Align.CENTER); self.rond.set_draw_func(self.dessine); b.append(self.rond)
-        self.titre = Gtk.Label(css_classes=["titre"], margin_top=16); self.dit = Gtk.Label(css_classes=["dit"], margin_top=8, wrap=True, max_width_chars=54, justify=Gtk.Justification.CENTER); b.append(self.titre); b.append(self.dit)
-        self.pile = Gtk.Stack(transition_type=Gtk.StackTransitionType.CROSSFADE, transition_duration=260, margin_top=30, vhomogeneous=True); b.append(self.pile)
-        l = Gtk.Box(spacing=72, halign=Gtk.Align.CENTER); self.moins, self.smoins = self.bouton(l, False, "Revenir en arrière", self.recule); self.plus, self.splus = self.bouton(l, True, "Mettre à jour", self.monte); self.pile.add_named(l, "choix")
-        r = Gtk.Button(label="Redémarrer maintenant", css_classes=["pilule"], halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER); r.connect("clicked", lambda *_: subprocess.Popen(["systemctl", "reboot"])); self.pile.add_named(r, "redemarre")
-        self.pile.add_named(Gtk.Box(), "rien"); self.add_tick_callback(self.bat); self.va("cherche")
-    def bouton(self, l, d, t, f):
-        z = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, width_request=210)
-        i = Gtk.DrawingArea(content_width=40, content_height=40, halign=Gtk.Align.CENTER, valign=Gtk.Align.CENTER); i.set_draw_func(self.signe, d); b = Gtk.Button(child=i, css_classes=["rond"], halign=Gtk.Align.CENTER, margin_bottom=10); b.connect("clicked", f); b.update_property([Gtk.AccessibleProperty.LABEL], [t]); s = Gtk.Label(css_classes=["sous"]); z.append(b); z.append(Gtk.Label(label=t, css_classes=["nom"])); z.append(s); l.append(z); return b, s
-    def signe(self, a, c, l, h, plus):
-        q = a.get_color(); c.set_source_rgba(q.red, q.green, q.blue, q.alpha); c.set_line_width(4.6); c.set_line_cap(cairo.LINE_CAP_ROUND); c.move_to(l / 2 - 13, h / 2); c.line_to(l / 2 + 13, h / 2)
-        if plus: c.move_to(l / 2, h / 2 - 13); c.line_to(l / 2, h / 2 + 13)
-        c.stroke()
-    def peint(self, b, vif): (b.add_css_class if vif else b.remove_css_class)("vif")
-    # ---- l'anneau ----
-    def bat(self, w, horloge):
-        t = horloge.get_frame_time() / 1e6; self.vu += (self.but - self.vu) * .08; self.tour = 0 if self.calme else t; self.rond.queue_draw(); return True
-    def dessine(self, a, c, l, h):
-        x, y, r = l / 2, h / 2, 98; k = 122 / self.logo.get_height()
-        g = cairo.RadialGradient(x, y, 20, x, y, 115); f = .2 + .05 * math.sin(self.tour * 1.8); g.add_color_stop_rgba(0, 0, .9, 1, f); g.add_color_stop_rgba(1, 0, .9, 1, 0); c.set_source(g); c.paint()
-        c.set_line_width(7); c.set_line_cap(cairo.LINE_CAP_ROUND); c.set_source_rgba(0, .9, 1, .16); c.arc(x, y, r, 0, 2 * math.pi); c.stroke(); c.set_source_rgba(0, .9, 1, 1)
-        if self.occupe and self.vu < .01: d = self.tour * 3.2; c.arc(x, y, r, d, d + 1.2); c.stroke()
-        elif self.vu > .003: c.arc(x, y, r, -math.pi / 2, -math.pi / 2 + 2 * math.pi * min(1, self.vu)); c.stroke()
-        c.translate(x, y + 3 * math.sin(self.tour * 1.6)); c.scale(k, k); c.set_source_surface(self.logo, -self.logo.get_width() / 2, -self.logo.get_height() / 2); c.paint()
-    # ---- le travail, fait par l'aide administrateur ----
-    def va(self, a):
-        self.occupe = a; self.but = self.vu = 0; self.montre(); threading.Thread(target=self.travaille, args=(a,), daemon=True).start()
-    def travaille(self, a):
-        faute = ""
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=30, margin_end=30, margin_bottom=30); s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=v); self.set_child(s)
+        t = Gtk.Box(spacing=20); v.append(t); t.append(Gtk.Image(icon_name="foxcyanos-maj", pixel_size=72)); m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True, valign=Gtk.Align.CENTER); t.append(m)
+        self.titre = lab("Je regarde…", "titre"); self.dit = lab("", "dit"); self.barre = Gtk.ProgressBar(visible=False, margin_top=8); [m.append(x) for x in (self.titre, self.dit, self.barre)]
+        self.actions = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER); t.append(self.actions)
+        self.cartes = Gtk.Box(homogeneous=True, spacing=14, margin_top=8); v.append(self.cartes)
+        self.lignes = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=10, margin_top=4); v.append(self.lignes)
+        self.tic(); GLib.timeout_add(800, self.tic); self.demande("cherche"); threading.Thread(target=self.compte, daemon=True).start()
+    # ---- état, écrit par le système
+    def tic(self):
+        etroit = 0 < self.get_width() < 800; sens = Gtk.Orientation.VERTICAL if etroit else Gtk.Orientation.HORIZONTAL
+        if self.cartes.get_orientation() != sens: self.cartes.set_orientation(sens); self.cartes.set_homogeneous(not etroit)
         try:
-            p = subprocess.Popen(AIDE + [a], stdout=subprocess.PIPE, stderr=subprocess.DEVNULL, text=True)
-            for x in p.stdout:
-                j = json.loads(x)
-                if j["t"] == "avance": GLib.idle_add(self.avance, j["v"])
-                elif j["t"] == "etat": self.e = j
-                else: faute = j.get("texte") or "?"
-            if p.wait() in (126, 127) and not faute: faute = "refus"
-            elif p.returncode and not faute: faute = "?"
-        except (OSError, ValueError) as x: faute = str(x)
-        if faute and faute != "refus" and self.e is None and a == "cherche": # sans internet, on montre quand même la version installée
-            try: self.e = json.loads(subprocess.run(AIDE + ["etat"], capture_output=True, text=True).stdout.strip().splitlines()[-1])
-            except (OSError, ValueError, IndexError): pass
-        GLib.idle_add(self.fini, a, faute)
-    def avance(self, v): self.but = v / 100; self.dit.set_text("Téléchargement et préparation : %d %%. Tu peux continuer à utiliser ton PC." % v)
-    def fini(self, a, faute):
-        self.occupe = ""; self.but = 0; self.montre(a, faute)
-        if a == "installe" and not faute: n = Gio.Notification.new("FoxcyanOS est à jour"); n.set_body("Redémarre quand tu veux pour en profiter."); self.get_application().send_notification("maj", n)
-    def montre(self, a="", faute=""):
-        e, o = self.e or {}, self.occupe; ici = e.get("ici")
-        if o: t, d, p = {"cherche": ("Je regarde…", "Recherche d’une nouvelle version."), "installe": ("Mise à jour en cours", "Je prépare le téléchargement."), "retour": ("Retour en arrière", "Je remets la version précédente.")}[o] + ("rien",)
-        elif faute and a != "cherche": t, d, p = ("Rien n’a changé", "Il faut l’accord d’un administrateur de ce PC." if faute == "refus" else "Ça n’a pas abouti. Vérifie ta connexion, puis réessaie."), None, "choix"; t, d = t
-        elif e.get("prete"): t, d, p = "C’est prêt", "FoxcyanOS " + nom(e["prete"]) + " s’installe au redémarrage. Tes fichiers et tes réglages restent en place.", "redemarre"; self.but = 1
-        elif e.get("retour"): t, d, p = "C’est prêt", "Au redémarrage, tu retrouves FoxcyanOS " + nom(e.get("avant")) + ". Tes fichiers restent en place.", "redemarre"; self.but = 1
+            with open(ETAT, encoding="utf-8") as f: e = json.load(f)
+        except (OSError, ValueError): e = None
+        if e and e != self.e:
+            fini = self.e and self.e.get("avance") and not e.get("avance"); self.e = e
+            if fini: self.occupe = ""; self.faute = "rate" if e.get("erreur") else ""
+        k = (json.dumps(self.e), self.occupe, self.faute, self.applis, int(time.time() / 60))
+        if k != self.cle: self.cle = k; self.montre()
+        return True
+    def demande(self, *a):
+        self.occupe = a[0]; self.faute = ""; self.montre()
+        def fait():
+            r = subprocess.run(AIDE + list(a), capture_output=True, text=True); j = {}
+            try: j = json.loads(r.stdout.strip().splitlines()[-1])
+            except (ValueError, IndexError): pass
+            GLib.idle_add(fin, r.returncode, j)
+        def fin(code, j):
+            if j.get("t") == "etat": self.e = j
+            if code: self.faute = "refus" if code in (126, 127) else "rate"
+            elif a[0] == "cherche" and j.get("erreur"): self.faute = "reseau"
+            if code or a[0] not in ("installe", "retour", "annule"): self.occupe = ""
+            else: GLib.timeout_add(3000, attente) # le travail continue dans son propre service
+            self.montre()
+        def attente():
+            if self.e and not self.e.get("avance"): self.occupe = ""; self.montre()
+            return False
+        threading.Thread(target=fait, daemon=True).start()
+    # ---- applis (Flatpak)
+    def compte(self):
+        try: n = len([x for x in subprocess.run(["flatpak", "remote-ls", "--updates", "--app", "--columns=application"], capture_output=True, text=True, timeout=90).stdout.splitlines() if x.strip()])
+        except (OSError, subprocess.SubprocessError): n = -1
+        GLib.idle_add(setattr, self, "applis", n)
+    def maj_applis(self):
+        self.applis = -2; self.montre()
+        def f(): subprocess.run(["flatpak", "update", "-y", "--noninteractive"], capture_output=True); self.compte()
+        threading.Thread(target=f, daemon=True).start()
+    # ---- affichage
+    def carte(self, genre, i, etiquette, sans, base=None, action=None):
+        b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=8, css_classes=["carte"] + genre.split()); b.append(lab(etiquette, "etiq"))
+        if not i: b.append(lab(sans[0], "version")); b.append(lab(sans[1], "sous"))
         else:
-            t = "FoxcyanOS " + numero(ici["version"])[0] if ici else "FoxcyanOS"; p = "choix"; n = e.get("neuf")
-            d = "Impossible de chercher une nouvelle version. Vérifie ta connexion." if faute else "Une nouvelle version t’attend." if n else "Ton PC est à jour."
-        self.titre.set_text(t); self.dit.set_text(d); self.pile.set_visible_child_name(p); n, v = e.get("neuf"), e.get("avant")
-        self.plus.set_sensitive(bool(n)); self.peint(self.plus, bool(n)); self.splus.set_text("Version " + nom(n) if n else "Rien de nouveau"); self.moins.set_sensitive(bool(v)); self.peint(self.moins, False); self.smoins.set_text("Version " + nom(v) if v else "Pas encore de version d’avant")
-    def monte(self, *_): self.va("installe")
-    def recule(self, *_):
-        d = Gtk.AlertDialog(message="Revenir à FoxcyanOS " + nom(self.e["avant"]) + " ?", detail="Tes fichiers restent en place. Les mises à jour automatiques s’arrêtent jusqu’à ton prochain « + ».", buttons=["Annuler", "Revenir en arrière"], cancel_button=0, default_button=1); d.choose(self, None, lambda s, r: self.va("retour") if s.choose_finish(r) == 1 else None)
+            b.append(lab(numero(i["version"])[0], "version")); b.append(lab("Version " + jour(i) if jour(i) else "", "sous"))
+            pareil = base and numero(base["version"])[0] == numero(i["version"])[0]
+            if pareil and genre == "neuve": b.append(lab("Entretien", "sujet", margin_top=6)); pts = ["Corrections de sécurité et composants du système plus récents", "Aucune nouvelle fonction depuis ta version " + numero(i["version"])[0]]
+            else:
+                if i.get("titre"): b.append(lab(i["titre"], "sujet", margin_top=6))
+                pts = i.get("points") or ["Le détail de cette version n’est pas connu."]
+            for p in pts:
+                l = Gtk.Box(spacing=10); l.append(Gtk.Box(css_classes=["puce"], valign=Gtk.Align.START, margin_top=7)); l.append(lab(p, "point", hexpand=True)); b.append(l)
+            q = i.get("paquets") or {}; r = (base or {}).get("paquets") or {}
+            if q:
+                g = Gtk.Grid(column_spacing=14, row_spacing=3, margin_top=8); b.append(g)
+                for n, (k, x) in enumerate(q.items()): c = k in r and r[k] != x and genre == "neuve"; g.attach(lab(k, "paquet"), 0, n, 1, 1); g.attach(lab((r[k] + " → " + x) if c else x, "paquet change" if c else "paquet"), 1, n, 1, 1)
+        b.append(Gtk.Box(vexpand=True))
+        if action: action.set_halign(Gtk.Align.START); action.set_margin_top(6); b.append(action)
+        self.cartes.append(b)
+    def ligne(self, t, d, *w, c="sous"):
+        l = Gtk.Box(spacing=16, css_classes=["ligne"]); m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=2, hexpand=True, valign=Gtk.Align.CENTER); m.append(lab(t, "nom")); m.append(lab(d, c)); l.append(m); [l.append(x) for x in w]; self.lignes.append(l)
+    def montre(self):
+        e = self.e or {}; ici, neuf, prete, avant, g, av = (e.get(k) for k in ("ici", "neuf", "prete", "avant", "gel", "avance")); gele = g is not None and "gel" in e; o = self.occupe or (av or {}).get("tache", ""); travail = bool(av) or self.occupe in ("installe", "retour", "annule")
+        for b in (self.actions, self.cartes, self.lignes): vide(b)
+        retour = e.get("retour"); bouton = None
+        if travail:
+            v = (av or {}).get("v", 0); t = "Retour en arrière" if o == "retour" else "J’annule" if o == "annule" else "Mise à jour en cours"; d = ("%d %%. " % v if v else "") + "Tu peux fermer cette fenêtre et continuer à utiliser ton PC."
+        elif self.faute == "refus": t, d = "Rien n’a changé", "Il faut l’accord d’un administrateur de ce PC."
+        elif self.faute == "rate": t, d = "Ça n’a pas abouti", "Ton PC n’a pas changé de version. Vérifie ta connexion, puis réessaie."
+        elif retour or (prete and avant and prete["empreinte"] == avant["empreinte"]): t, d = "Retour prêt", "Au prochain redémarrage, tu retrouves FoxcyanOS " + nom(avant) + ". Tes fichiers restent en place."; bouton = "r"
+        elif prete: t, d = "La version " + numero(prete["version"])[0] + " est prête", "Elle s’installe quand tu redémarres. Tes fichiers et tes réglages restent en place."; bouton = "p"
+        elif gele: t, d = "Mises à jour gelées", "Ton PC ne cherche plus de nouvelle version et ne t’en parle plus."
+        elif neuf: t, d = ("FoxcyanOS " + numero(neuf["version"])[0] + " est disponible" if not ici or numero(neuf["version"])[0] != numero(ici["version"])[0] else "Une mise à jour d’entretien est disponible"), "Elle ne s’installera pas toute seule : c’est toi qui choisis quand."
+        elif self.occupe == "cherche" and not ici: t, d = "Je regarde…", "Recherche d’une nouvelle version."
+        elif self.faute == "reseau": t, d = "Pas de réponse", "Impossible de chercher une nouvelle version. Vérifie ta connexion."
+        else: t, d = "Ton PC est à jour", "FoxcyanOS " + nom(ici) if ici else ""
+        self.titre.set_text(t); self.dit.set_text(d); self.barre.set_visible(travail)
+        if travail: v = (av or {}).get("v", 0); (self.barre.set_fraction(v / 100) if v else self.barre.pulse())
+        if bouton: self.actions.append(but("Redémarrer maintenant", "pilule", lambda: subprocess.Popen(["systemctl", "reboot"])))
+        if bouton: self.actions.append(but("Annuler", "creuse", lambda: self.demande("retour" if retour else "annule"))) # un second retour remet la version actuelle en tête
+        libre = not travail and not bouton
+        self.carte("avant", avant, "Version d’avant", ("Aucune", "Elle apparaîtra après ta première mise à jour."), None, but("Revenir à cette version", "creuse", self.recule, sensitive=libre) if avant else None)
+        self.carte("ici", ici, "Version actuelle", ("FoxcyanOS", "Lecture en cours."))
+        n = prete if prete and not retour and not (avant and prete["empreinte"] == avant["empreinte"]) else neuf
+        self.carte("neuve" if n else "", n, "Prochaine version", ("Rien de nouveau", "Tu seras prévenu dès qu’une version sort." if not gele else "La recherche est gelée."), ici, but("Installer cette version", "pilule", lambda: self.demande("installe"), sensitive=libre and not gele) if n and n is not prete else None)
+        q = e.get("verifie") or 0; m = int((time.time() - q) / 60)
+        dq = "Jamais vérifié depuis l’allumage du PC." if not q else "Dernière vérification à l’instant." if m < 1 else "Dernière vérification il y a %d min." % m if m < 60 else "Dernière vérification il y a %d h." % (m // 60)
+        self.ligne("Recherche de nouvelles versions", dq + (" Le PC regarde environ toutes les heures, sans rien télécharger." if not gele else " Recherche arrêtée par le gel."), but("Je regarde…" if self.occupe == "cherche" else "Vérifier", "creuse", lambda: self.demande("cherche"), sensitive=not self.occupe and not travail and not gele))
+        a = self.applis; self.ligne("Applis installées", "Je compte…" if a is None else "Mise à jour des applis en cours." if a == -2 else "Impossible de vérifier les applis." if a == -1 else "Toutes tes applis sont à jour." if not a else "%d appli%s à mettre à jour." % (a, "s" if a > 1 else ""), *([but("Mettre à jour les applis", "creuse", self.maj_applis)] if a and a > 0 else []))
+        s = Gtk.Switch(active=gele, valign=Gtk.Align.CENTER, sensitive=not travail); s.update_property([Gtk.AccessibleProperty.LABEL], ["Geler les mises à jour"]); s.connect("state-set", self.bascule)
+        fin = "" if not g else " Gel jusqu’au " + time.strftime("%d/%m/%Y", time.localtime(g)) + "."
+        self.ligne("Geler les mises à jour", "Déconseillé : sans mise à jour, les failles de sécurité restent ouvertes." + fin if gele else "Ne plus chercher ni annoncer de nouvelle version. Déconseillé.", s, c="sous alerte" if gele else "sous")
+    # ---- décisions
+    def bascule(self, s, v):
+        if not v: self.demande("degele"); return True
+        d = Gtk.AlertDialog(message="Geler les mises à jour ?", detail="Ce n’est pas conseillé. Pendant le gel, ton PC ne reçoit plus les corrections de sécurité, et les failles connues restent ouvertes. Certains jeux et applis peuvent aussi demander un système plus récent.\n\nTu peux arrêter le gel quand tu veux.", buttons=["Annuler", "1 semaine", "1 mois", "Jusqu’à ce que je l’enlève"], cancel_button=0, default_button=0)
+        def f(x, r):
+            try: n = x.choose_finish(r)
+            except GLib.Error: n = 0
+            if n: self.demande("gele", ["", "7", "30", "0"][n])
+            else: self.montre()
+        d.choose(self, None, f); return True
+    def recule(self):
+        d = Gtk.AlertDialog(message="Revenir à FoxcyanOS " + nom(self.e["avant"]) + " ?", detail="Le changement se fait au prochain redémarrage. Tes fichiers restent en place.", buttons=["Annuler", "Revenir en arrière"], cancel_button=0, default_button=1)
+        def f(x, r):
+            try:
+                if x.choose_finish(r) == 1: self.demande("retour")
+            except GLib.Error: pass
+        d.choose(self, None, f)
 
 class Appli(Gtk.Application):
     def __init__(self): super().__init__(application_id="fr.foxcyan.os.maj")
@@ -114,4 +184,4 @@ class Appli(Gtk.Application):
         if not f:
             Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True); s = Gtk.CssProvider(); s.load_from_data(CSS, -1); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_USER); Gtk.Window.set_default_icon_name("foxcyanos-maj"); f = Fenetre(self)
         f.present()
-sys.exit(Appli().run(sys.argv))
+if __name__ == "__main__": sys.exit(Appli().run(sys.argv))

@@ -33,7 +33,8 @@ jobs:
         run: |
           R="ghcr.io/${PROPRIO,,}"; V=$(cat VERSION); echo "R=$R" >> "$GITHUB_ENV"; echo "V=$V" >> "$GITHUB_ENV"
           sudo podman pull "ghcr.io/ublue-os/${{ matrix.base }}:stable"
-          sudo podman build --network=host --build-arg BASE="ghcr.io/ublue-os/${{ matrix.base }}:stable" --build-arg EDITION="${{ matrix.edition }}" --build-arg REGISTRE="$R" --build-arg VERSION="$V" \
+          N=$(jq -ce --arg v "$V" '.[] | select(.version == $v) | {titre, points}' systeme/usr/share/foxcyanos/nouveautes.json); P=$(sudo podman run --rm -v "$PWD/fabrique:/f:ro" "ghcr.io/ublue-os/${{ matrix.base }}:stable" bash /f/paquets.sh); jq -e . <<< "$P"
+          sudo podman build --label fr.foxcyan.nouveautes="$N" --label fr.foxcyan.paquets="$P" --network=host --build-arg BASE="ghcr.io/ublue-os/${{ matrix.base }}:stable" --build-arg EDITION="${{ matrix.edition }}" --build-arg REGISTRE="$R" --build-arg VERSION="$V" \
             --label org.opencontainers.image.title="${{ matrix.edition }}" --label org.opencontainers.image.version="$V.$(date +%Y%m%d)" --label org.opencontainers.image.source="https://github.com/${{ github.repository }}" --label org.opencontainers.image.description="FoxcyanOS" \
             -t "$R/${{ matrix.edition }}:stable" .
       - name: Publier un essai
