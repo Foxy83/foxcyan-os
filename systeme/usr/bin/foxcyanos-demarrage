@@ -6,7 +6,7 @@ gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
 from gi.repository import Gdk, GLib, Gtk
 AIDE = os.environ.get("FOXCYANOS_DEMARRAGE", "pkexec /usr/libexec/foxcyanos/demarrage").split()
 SANS = os.environ.get("FOXCYANOS_SANSECHEC") or "foxcyan.sansechec=1" in open("/proc/cmdline").read().split()
-CLE = "/usr/share/ublue-os/sb_pubkey.der"; CONF = os.path.expanduser("~/.config") # les vrais réglages, même en mode sans échec
+CLE = "/usr/share/foxcyanos/secureboot.der"; CONF = os.path.expanduser("~/.config") # les vrais réglages, même en mode sans échec
 CSS = """
 window,window.background{background:linear-gradient(#07232b,#02090c);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
 headerbar{background:transparent;border:0;box-shadow:none;color:#eafcff;min-height:44px;}

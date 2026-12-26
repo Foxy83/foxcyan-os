@@ -10,7 +10,7 @@ demarrage bon        même chose, à l'arrêt normal du PC
 import glob, os, re, shutil, subprocess, sys, time
 GRUB = os.environ.get("FOXCYANOS_BOOT", "/boot") if os.geteuid() else "/boot"
 D = GRUB + "/grub2"; ENV = D + "/grubenv"; PERSO = D + "/custom.cfg"; MARQUE = "# FoxcyanOS : fichier refait tout seul"
-CLE = "/usr/share/ublue-os/sb_pubkey.der"
+CLE = "/usr/share/foxcyanos/secureboot.der"
 SANS = "foxcyan.sansechec=1 nomodeset module_blacklist=nvidia,nvidia_drm,nvidia_modeset,nvidia_uvm,nouveau systemd.mask=foxcyanos-materiel.service systemd.mask=uupd.timer"
 
 def entrees():
