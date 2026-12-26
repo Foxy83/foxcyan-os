@@ -87,13 +87,16 @@ cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxc
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
 rm -f /etc/skel/.config/autostart/{bazzite-portal,steam}.desktop /etc/xdg/autostart/bazzite-announcement.desktop /etc/profile.d/verify_motd.sh /usr/share/fish/vendor_conf.d/bazzite-verify-image.fish
 mkdir -p /etc/skel/.config; touch /etc/skel/.config/no-show-user-motd
-for f in /usr/share/applications/*{yafti,bazzite-documentation,bazzite-steam-bpm}*.desktop; do [[ -f "$f" ]] && kwriteconfig6 --file "$f" --group "Desktop Entry" --key NoDisplay true; done
+for f in /usr/share/applications/*{yafti,bazzite-documentation,bazzite-steam-bpm,bazzite-portal,bazzite_portal}*.desktop; do [[ -f "$f" ]] && kwriteconfig6 --file "$f" --group "Desktop Entry" --key NoDisplay true; done
 
 # ---- tout en français par défaut ----
 printf 'LANG=fr_FR.UTF-8\n' > /etc/locale.conf
 locale -a | grep -qi '^fr_FR' || dnf5 -y install glibc-langpack-fr
-grep -rIl -i 'preparing system' /usr/libexec /usr/bin /usr/lib/systemd /usr/share/ublue-os 2>/dev/null | while read -r f; do echo "FOXCYAN message : $f"; sed -i -E 's/[Pp]reparing [Ss]ystem/Préparation du système/g' "$f"; done
+grep -rIl -i 'preparing system' /usr/libexec /usr/bin /usr/lib/systemd /usr/share/ublue-os 2>/dev/null | while read -r f; do echo "FOXCYAN message : $f"; sed -i -E 's/[Pp]reparing [Ss]ystem( - Please wait, this may take a while)?/Préparation du système, encore quelques minutes/g' "$f"; done
 grep -rIn 'plymouth .*--text\|plymouth display-message\|plymouth message' /usr/libexec /usr/bin /usr/lib/systemd 2>/dev/null | cut -c1-200 | sed 's/^/FOXCYAN plymouth : /' || true
+
+grep -l '^Name.*Portal\|^Name.*Bazzite' /usr/share/applications/*.desktop | sed 's/^/FOXCYAN appli : /'
+ls /usr/share/applications | grep -i 'lutris\|konsole\|bazaar'
 
 # ---- services ----
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service

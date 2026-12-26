@@ -1,4 +1,4 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <kcfg xmlns="http://www.kde.org/standards/kcfg/1.0"><kcfgfile name=""/>
-  <group name="General"><entry name="epingles" type="Bool"><default>false</default></entry></group>
+  <group name="General"><entry name="epingles" type="StringList"><default>mysurf.desktop,fr.foxcyan.fichiers.desktop,steam.desktop,net.lutris.Lutris.desktop,io.github.kolunmi.Bazaar.desktop,fr.foxcyan.parametres.desktop,fr.foxcyan.taches.desktop,fr.foxcyan.capteurs.desktop,fr.foxcyan.chroma.desktop,fr.foxcyan.debit.desktop,org.kde.konsole.desktop,fr.foxcyan.os.maj.desktop</default></entry></group>
 </kcfg>

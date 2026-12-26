@@ -38,13 +38,32 @@ PlasmoidItem {
         showPowerSession: false
         showFavoritesPlaceholder: true
         Component.onCompleted: {
-            favoritesModel.initForClient("fr.foxcyan.demarrer.favorites.instance-" + Plasmoid.id)
-            if (!Plasmoid.configuration.epingles) {
-                favoritesModel.portOldFavorites(["mysurf.desktop", "fr.foxcyan.fichiers.desktop", "steam.desktop", "net.lutris.Lutris.desktop", "io.github.kolunmi.Bazaar.desktop", "fr.foxcyan.parametres.desktop", "fr.foxcyan.taches.desktop", "fr.foxcyan.capteurs.desktop", "fr.foxcyan.chroma.desktop", "fr.foxcyan.debit.desktop", "org.kde.konsole.desktop", "fr.foxcyan.os.maj.desktop"])
-                Plasmoid.configuration.epingles = true
-            }
             refresh()
         }
+    }
+    // applis épinglées : la liste appartient à ce menu, dans l'ordre où elles ont été épinglées
+    readonly property var applis: racine.count > 1 ? racine.modelForRow(1) : null
+    ListModel { id: epingles }
+    Instantiator {
+        id: annuaire
+        model: root.applis
+        delegate: QtObject { required property int index; required property var model; readonly property string ident: model.favoriteId || ""; readonly property string nom: model.display || ""; readonly property var image: model.decoration }
+        onObjectAdded: range.restart()
+        onObjectRemoved: range.restart()
+    }
+    Timer { id: range; interval: 60; onTriggered: root.epingle() }
+    function cle(ident) { return String(ident).replace(/^applications:/, "") }
+    function epingle() {
+        const par = {}
+        for (let i = 0; i < annuaire.count; ++i) { const o = annuaire.objectAt(i); if (o && o.ident) par[cle(o.ident)] = i }
+        epingles.clear()
+        for (const k of Plasmoid.configuration.epingles) if (par[k] !== undefined) epingles.append({ rang: par[k], ident: k })
+    }
+    function bascule(ident) {
+        const k = cle(ident), l = Array.from(Plasmoid.configuration.epingles), i = l.indexOf(k)
+        if (i >= 0) l.splice(i, 1); else l.push(k)
+        Plasmoid.configuration.epingles = l
+        epingle()
     }
     Kicker.RunnerModel { id: trouve; appletInterface: root; favoritesModel: racine.favoritesModel; mergeResults: true }
     KCoreAddons.KUser { id: moi }
@@ -116,8 +135,8 @@ PlasmoidItem {
     QQC.Menu {
         id: menu
         property string ident: ""
-        readonly property bool la: visible && racine.favoritesModel.isFavorite(ident)
-        QQC.MenuItem { text: menu.la ? "Détacher du menu Démarrer" : "Épingler au menu Démarrer"; onTriggered: menu.la ? racine.favoritesModel.removeFavorite(menu.ident) : racine.favoritesModel.addFavorite(menu.ident) }
+        readonly property bool la: visible && Array.from(Plasmoid.configuration.epingles).includes(root.cle(ident))
+        QQC.MenuItem { text: menu.la ? "Détacher du menu Démarrer" : "Épingler au menu Démarrer"; onTriggered: root.bascule(menu.ident) }
     }
 
     fullRepresentation: Item {
@@ -169,10 +188,10 @@ PlasmoidItem {
                 clip: true
                 cellWidth: Math.floor(width / 6)
                 cellHeight: 92
-                model: racine.favoritesModel
+                model: epingles
                 boundsBehavior: Flickable.StopAtBounds
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
-                delegate: Tuile { required property int index; required property var model; width: grille.cellWidth - 4; height: grille.cellHeight - 4; nom: model.display || ""; image: model.decoration; ident: model.favoriteId || ""; onLance: { grille.model.trigger(index, "", null); root.expanded = false } }
+                delegate: Tuile { required property var model; readonly property var appli: annuaire.objectAt(model.rang); width: grille.cellWidth - 4; height: grille.cellHeight - 4; nom: appli ? appli.nom : ""; image: appli ? appli.image : ""; ident: model.ident; onLance: { root.applis.trigger(model.rang, "", null); root.expanded = false } }
             }
             ListView {
                 id: liste
@@ -180,7 +199,7 @@ PlasmoidItem {
                 Layout.fillWidth: true
                 Layout.fillHeight: true
                 clip: true
-                model: racine.count > 1 ? racine.modelForRow(1) : null
+                model: root.applis
                 boundsBehavior: Flickable.StopAtBounds
                 QQC.ScrollBar.vertical: QQC.ScrollBar {}
                 section.property: "display"
