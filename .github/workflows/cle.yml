@@ -1,0 +1,36 @@
+name: Clé USB
+on:
+  workflow_dispatch:
+  push: { branches: [cle-usb], paths: ["cle/**", ".github/workflows/cle.yml"] }
+permissions: { contents: read }
+jobs:
+  windows:
+    runs-on: windows-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - shell: powershell
+        run: cle/windows/essai.ps1
+      - run: |
+          echo "=PHOTO="; base64 -w 4000 cle/windows/photo.png; echo; echo "=EXE="; base64 -w 4000 cle/windows/FoxcyanOS-Creation-Cle.exe; echo; echo "=FIN="
+        shell: bash
+  linux:
+    runs-on: ubuntu-latest
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { image: "ubuntu:22.04", outil: deb }
+          - { image: "ubuntu:24.04", outil: deb }
+          - { image: "debian:12", outil: deb }
+          - { image: "debian:13", outil: deb }
+          - { image: "linuxmintd/mint22-amd64", outil: deb }
+          - { image: "fedora:latest", outil: dnf }
+          - { image: "opensuse/tumbleweed", outil: zypper }
+          - { image: "archlinux:latest", outil: pacman }
+          - { image: "manjarolinux/base", outil: pacman }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: sudo apt-get update -qq; sudo apt-get install -yqq rpm libarchive-tools zstd >/dev/null; bash cle/linux/paquets.sh
+      - run: docker run --rm -v "$PWD/cle/linux:/c" ${{ matrix.image }} bash /c/essai.sh ${{ matrix.outil }}
+      - if: always()
+        run: for f in cle/linux/photos/*.png; do echo "=PHOTO= $f"; base64 -w 4000 "$f"; echo; done; echo "=FIN="

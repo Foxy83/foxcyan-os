@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Créateur de clé USB FoxcyanOS
+Name[en]=FoxcyanOS USB Creator
+Comment=Prépare une clé USB pour installer FoxcyanOS
+Comment[en]=Prepares a USB stick to install FoxcyanOS
+Exec=foxcyanos-cle
+Icon=fr.foxcyan.cle
+Terminal=false
+Categories=System;Utility;
+Keywords=usb;iso;foxcyan;foxcyanos;boot;
+StartupWMClass=fr.foxcyan.cle
