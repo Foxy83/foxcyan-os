@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MyRemote
+GenericName=Accès à distance
+Comment=Autoriser l'accès à ce PC depuis remote.foxcyan.fr
+Exec=/usr/bin/foxcyanos-remote
+Icon=fr.foxcyan.remote
+Terminal=false
+StartupNotify=true
+StartupWMClass=fr.foxcyan.remote
+Categories=Network;Settings;
+Keywords=distance;remote;bureau;contrôle;écran;

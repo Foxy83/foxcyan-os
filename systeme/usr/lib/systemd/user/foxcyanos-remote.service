@@ -1,0 +1,15 @@
+[Unit]
+Description=MyRemote, accès à distance de FoxcyanOS
+PartOf=graphical-session.target
+After=graphical-session.target
+ConditionUser=!@system
+ConditionKernelCommandLine=!foxcyan.sansechec=1
+
+[Service]
+ExecStart=/usr/libexec/foxcyanos/remote
+Restart=on-failure
+RestartSec=20
+NoNewPrivileges=yes
+
+[Install]
+WantedBy=graphical-session.target

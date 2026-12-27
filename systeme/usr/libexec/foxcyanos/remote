@@ -1,0 +1,279 @@
+#!/usr/bin/python3
+"""MyRemote, côté PC. Tant que l'accès n'est pas activé dans la fenêtre MyRemote, ce service signale seulement que le PC existe.
+Une fois activé : la page remote.foxcyan.fr demande l'écran, le code PIN est vérifié ici, puis l'image part directement vers l'autre appareil."""
+import hashlib, hmac, json, os, re, secrets, signal, subprocess, sys, threading, time
+sys.path.insert(0, os.environ.get("FOXREMOTE_LIB", "/usr/share/foxcyanos/remote"))
+import commun as C
+import gi
+from gi.repository import Gio, GLib
+
+ESSAI = os.environ.get("FOXREMOTE_ESSAI", "")  # essais de fabrication : image de test au lieu de l'écran
+APP = "fr.foxcyan.remote"
+ESSAIS, BLOQUE = 5, 15  # codes faux acceptés, puis minutes de blocage
+TAILLE = {"fluide": 1280, "auto": 1920, "nette": 2560}
+DEBIT = {"fluide": (300, 2500), "auto": (500, 8000), "nette": (1200, 16000)}  # kbit/s
+T = {"Escape": 1, "Minus": 12, "Equal": 13, "Backspace": 14, "Tab": 15, "BracketLeft": 26, "BracketRight": 27, "Enter": 28, "ControlLeft": 29, "Semicolon": 39, "Quote": 40, "Backquote": 41, "ShiftLeft": 42, "Backslash": 43, "IntlHash": 43, "Comma": 51, "Period": 52, "Slash": 53, "ShiftRight": 54, "NumpadMultiply": 55, "AltLeft": 56, "Space": 57, "CapsLock": 58, "NumLock": 69, "ScrollLock": 70, "Numpad7": 71, "Numpad8": 72, "Numpad9": 73, "NumpadSubtract": 74, "Numpad4": 75, "Numpad5": 76, "Numpad6": 77, "NumpadAdd": 78, "Numpad1": 79, "Numpad2": 80, "Numpad3": 81, "Numpad0": 82, "NumpadDecimal": 83, "IntlBackslash": 86, "F11": 87, "F12": 88, "NumpadEnter": 96, "ControlRight": 97, "NumpadDivide": 98, "PrintScreen": 99, "AltRight": 100, "Home": 102, "ArrowUp": 103, "PageUp": 104, "ArrowLeft": 105, "ArrowRight": 106, "End": 107, "ArrowDown": 108, "PageDown": 109, "Insert": 110, "Delete": 111, "AudioVolumeMute": 113, "AudioVolumeDown": 114, "AudioVolumeUp": 115, "NumpadEqual": 117, "Pause": 119, "MetaLeft": 125, "OSLeft": 125, "MetaRight": 126, "OSRight": 126, "ContextMenu": 127, "MediaTrackNext": 163, "MediaPlayPause": 164, "MediaTrackPrevious": 165}
+T.update({"Digit" + c: i + 2 for i, c in enumerate("1234567890")}); T.update({"F%d" % i: 58 + i for i in range(1, 11)})
+for base, l in ((16, "QWERTYUIOP"), (30, "ASDFGHJKL"), (44, "ZXCVBNM")): T.update({"Key" + c: base + i for i, c in enumerate(l)})
+SOURIS = {0: 272, 1: 274, 2: 273, 3: 275, 4: 276}
+def dit(*a): print(*a, flush=True)
+def empreinte(sdp): m = re.search(r"^a=fingerprint:sha-256 ([0-9A-Fa-f:]+)", sdp or "", re.M | re.I); return m[1].upper() if m else ""
+def loin(f, suite):
+    """Fait f à part, puis donne le résultat à suite dans la boucle principale."""
+    def va():
+        try: r = f()
+        except C.Refus as e: r = e
+        except Exception as e: r = C.Refus(str(e), "panne")
+        GLib.idle_add(lambda: (suite(r), False)[1])
+    threading.Thread(target=va, daemon=True).start()
+
+# ------------------------------------------------------------------ écran, souris et clavier, par le portail du bureau
+class Portail:
+    """Partage d'écran et commandes, avec l'autorisation permanente que l'interrupteur de MyRemote donne ou retire."""
+    BUS, CHEMIN = "org.freedesktop.portal.Desktop", "/org/freedesktop/portal/desktop"
+    def __init__(self):
+        self.c = Gio.DBusConnection.new_for_address_sync(Gio.dbus_address_get_for_bus_sync(Gio.BusType.SESSION), Gio.DBusConnectionFlags.AUTHENTICATION_CLIENT | Gio.DBusConnectionFlags.MESSAGE_BUS_CONNECTION, None, None)
+        self.s = None; self.n = 0; self.noeud = 0; self.taille = (1, 1)
+        try: self.c.call_sync(self.BUS, self.CHEMIN, "org.freedesktop.host.portal.Registry", "Register", GLib.Variant("(sa{sv})", (APP, {})), None, 0, 5000)
+        except GLib.Error as e: dit("registre :", e.message)
+    @staticmethod
+    def autorise(oui):
+        b = Gio.bus_get_sync(Gio.BusType.SESSION); m = ("SetPermission", GLib.Variant("(sbssas)", ("kde-authorized", True, "remote-desktop", APP, ["yes"]))) if oui else ("DeletePermission", GLib.Variant("(sss)", ("kde-authorized", "remote-desktop", APP)))
+        try: b.call_sync("org.freedesktop.impl.portal.PermissionStore", "/org/freedesktop/impl/portal/PermissionStore", "org.freedesktop.impl.portal.PermissionStore", m[0], m[1], None, 0, 5000)
+        except GLib.Error as e:
+            if oui: dit("autorisation :", e.message)
+    def demande(self, iface, m, sig, args, opt, suite):
+        self.n += 1; j = "fx%d_%s" % (self.n, secrets.token_hex(4)); ch = "/org/freedesktop/portal/desktop/request/%s/%s" % (self.c.get_unique_name()[1:].replace(".", "_"), j); opt["handle_token"] = GLib.Variant("s", j); num = [0]
+        def rep(_c, _s, _o, _i, _g, p): self.c.signal_unsubscribe(num[0]); r, d = p.unpack(); suite(r, d)
+        num[0] = self.c.signal_subscribe(self.BUS, "org.freedesktop.portal.Request", "Response", ch, None, 0, rep)
+        def fini(c, r):
+            try: c.call_finish(r)
+            except GLib.Error as e: dit(m, e.message); suite(9, {})
+        self.c.call(self.BUS, self.CHEMIN, "org.freedesktop.portal." + iface, m, GLib.Variant(sig, (*args, opt)), None, 0, 20000, None, fini)
+    def ouvre(self, suite):
+        """suite(faute, descripteur pipewire, noeud)"""
+        def non(r): return suite("Le bureau a refusé le partage de l’écran (%s)." % r, -1, 0)
+        def e1(r, d):
+            if r: return non(r)
+            self.s = d["session_handle"]; self.c.signal_subscribe(self.BUS, "org.freedesktop.portal.Session", "Closed", self.s, None, 0, lambda *_: self.perdu())
+            self.demande("RemoteDesktop", "SelectDevices", "(oa{sv})", (self.s,), {"types": GLib.Variant("u", 3)}, e2)
+        def e2(r, d): return non(r) if r else self.demande("ScreenCast", "SelectSources", "(oa{sv})", (self.s,), {"types": GLib.Variant("u", 1), "multiple": GLib.Variant("b", False), "cursor_mode": GLib.Variant("u", 2)}, e3)
+        def e3(r, d): return non(r) if r else self.demande("RemoteDesktop", "Start", "(osa{sv})", (self.s, ""), {}, e4)
+        def e4(r, d):
+            if r or not d.get("streams"): return non(r)
+            self.noeud, p = d["streams"][0]; self.taille = tuple(p.get("size") or (1920, 1080))
+            try:
+                v, l = self.c.call_with_unix_fd_list_sync(self.BUS, self.CHEMIN, "org.freedesktop.portal.ScreenCast", "OpenPipeWireRemote", GLib.Variant("(oa{sv})", (self.s, {})), GLib.VariantType("(h)"), 0, 10000, None); fd = l.get(v.unpack()[0])
+            except GLib.Error as e: return suite(e.message, -1, 0)
+            suite("", fd, self.noeud)
+        self.demande("RemoteDesktop", "CreateSession", "(a{sv})", (), {"session_handle_token": GLib.Variant("s", "fx" + secrets.token_hex(6))}, e1)
+    perdu = staticmethod(lambda: None)
+    def note(self, m, sig, *a):
+        if self.s: self.c.call(self.BUS, self.CHEMIN, "org.freedesktop.portal.RemoteDesktop", "Notify" + m, GLib.Variant("(oa{sv}" + sig + ")", (self.s, {}, *a)), None, 0, 2000, None, None)
+    def bouge(self, x, y): self.note("PointerMotionAbsolute", "udd", self.noeud, x * (self.taille[0] - 1), y * (self.taille[1] - 1))
+    def bouton(self, b, e): self.note("PointerButton", "iu", b, e)
+    def roule(self, x, y): self.note("PointerAxis", "dd", x, y)
+    def touche(self, k, e): self.note("KeyboardKeycode", "iu", k, e)
+    def signe(self, k, e): self.note("KeyboardKeysym", "iu", k, e)
+    def ferme(self):
+        s, self.s = self.s, None; self.perdu = lambda: None
+        if s: self.c.call(self.BUS, s, "org.freedesktop.portal.Session", "Close", None, None, 0, 2000, None, None)
+class Faux:
+    """Essais de fabrication seulement."""
+    taille = (1600, 900); s = "x"; perdu = staticmethod(lambda: None)
+    autorise = staticmethod(lambda oui: None)
+    def ouvre(self, suite): GLib.idle_add(lambda: (suite("", 0, 0), False)[1])
+    def ferme(self): pass
+    def __getattr__(self, n): return lambda *a: dit("GESTE", n, *a)
+
+# ------------------------------------------------------------------ une connexion
+class Lien:
+    def __init__(self, S, a, ice):
+        self.S = S; self.id = a["appel"]; self.depuis = a["depuis"]; self.ok = False; self.fini = False; self.offre = ""; self.reponse = ""; self.bas = set(); self.P = (Faux if ESSAI else Portail)(); self.q = "auto"; self.debit = 3000; self.bulle = None; self.source = None
+        gi.require_version("Gst", "1.0"); gi.require_version("GstWebRTC", "1.0"); gi.require_version("GstSdp", "1.0")
+        from gi.repository import Gst, GstSdp, GstWebRTC
+        global G; G = (Gst, GstSdp, GstWebRTC); Gst.init(None); self.debut = time.monotonic()
+        stun = next((u for s in ice for u in s.get("urls", []) if u.startswith("stun:")), ""); n = min(8, os.cpu_count() or 2)
+        # une image noire et du silence partent d'abord : l'écran et le son du PC ne sont branchés qu'après le bon code PIN
+        self.p = Gst.parse_launch("webrtcbin name=w bundle-policy=max-bundle " + ('stun-server="stun://%s" ' % re.sub(r"[^\w.:-]", "", stun[5:]) if stun else "") +
+            "videotestsrc is-live=true pattern=black ! video/x-raw,width=320,height=180,framerate=5/1,format=I420 ! input-selector name=si sync-streams=false ! vp8enc name=e deadline=1 cpu-used=%d threads=%d end-usage=cbr target-bitrate=3000000 keyframe-max-dist=600 lag-in-frames=0 min-quantizer=4 max-quantizer=54 buffer-size=600 buffer-initial-size=400 buffer-optimal-size=500 undershoot=95 overshoot=15 ! rtpvp8pay pt=96 ssrc=1111111 picture-id-mode=15-bit mtu=1200 ! application/x-rtp,media=video,encoding-name=VP8,payload=96 ! w. " % (8 if n < 6 else 6, n // 2 or 1) +
+            "audiotestsrc is-live=true wave=silence ! audio/x-raw,rate=48000,channels=2 ! input-selector name=ss sync-streams=false ! audioconvert ! opusenc bitrate=96000 audio-type=restricted-lowdelay ! rtpopuspay pt=97 ssrc=2222222 ! application/x-rtp,media=audio,encoding-name=OPUS,payload=97 ! w.")
+        self.w = self.p.get_by_name("w"); self.e = self.p.get_by_name("e"); b = self.p.get_bus(); b.add_signal_watch(); b.connect("message::error", self.panne)
+        for i in range(2):
+            t = self.w.emit("get-transceiver", i)
+            if t: t.set_property("direction", GstWebRTC.WebRTCRTPTransceiverDirection.SENDONLY); i or t.set_property("do-nack", True)
+        self.w.connect("on-negotiation-needed", self.negocie); self.w.connect("notify::ice-gathering-state", lambda *_: GLib.idle_add(self.pret)); self.w.connect("notify::connection-state", lambda *_: GLib.idle_add(self.suivi))
+        self.p.set_state(Gst.State.READY); self.canal = self.w.emit("create-data-channel", "mr", None)
+        self.canal.connect("on-open", lambda *_: GLib.idle_add(self.defi)); self.canal.connect("on-message-string", lambda _c, t: GLib.idle_add(self.recoit, t)); self.canal.connect("on-close", lambda *_: GLib.idle_add(self.fin, "parti"))
+        self.p.set_state(Gst.State.PLAYING); GLib.timeout_add(4000, self.pret, True); GLib.timeout_add_seconds(45, self.trop)
+    # ---- mise en relation
+    def negocie(self, w):
+        if self.offre: return
+        def cree(p, _):
+            p.wait(); r = p.get_reply(); o = r.get_value("offer"); w.emit("set-local-description", o, G[0].Promise.new())
+        w.emit("create-offer", None, G[0].Promise.new_with_change_func(cree, None))
+    def pret(self, force=False):
+        if self.fini or self.offre: return False
+        d = self.w.get_property("local-description")
+        if not d or not (force or self.w.get_property("ice-gathering-state") == G[2].WebRTCICEGatheringState.COMPLETE): return False
+        self.offre = d.sdp.as_text()
+        if ESSAI: dit(self.offre)
+        loin(lambda: C.appel("offre", {"appel": self.id, "sdp": self.offre}, self.S.cle), lambda r: isinstance(r, C.Refus) and self.fin("panne")); GLib.timeout_add(600, self.attend); return False
+    def attend(self):
+        if self.fini or self.reponse: return False
+        def r(x):
+            if isinstance(x, C.Refus):
+                if x.c == "fini": self.fin("parti", False)
+            elif x.get("sdp") and not self.reponse and not self.fini:
+                self.reponse = x["sdp"]; _, m = G[1].SDPMessage.new_from_text(self.reponse); self.w.emit("set-remote-description", G[2].WebRTCSessionDescription.new(G[2].WebRTCSDPType.ANSWER, m), G[0].Promise.new())
+        loin(lambda: C.appel("reponse", {"appel": self.id}, self.S.cle), r); return True
+    def trop(self):
+        if not self.ok and not self.fini and not self.canal_ouvert(): self.fin("panne")
+        return False
+    def canal_ouvert(self): return self.canal.get_property("ready-state") == G[2].WebRTCDataChannelState.OPEN
+    def suivi(self):
+        e = self.w.get_property("connection-state"); E = G[2].WebRTCPeerConnectionState
+        if e in (E.FAILED, E.CLOSED): self.fin("parti")
+    # ---- code PIN
+    def envoie(self, d):
+        if self.canal_ouvert(): self.canal.emit("send-string", json.dumps(d, ensure_ascii=False))
+    def bloque(self): return max(0, int(C.lit(C.REGL).get("bloque") or 0) - int(time.time()))
+    def defi(self, faux=False):
+        r = C.lit(C.REGL); p = r.get("pin")
+        if not r.get("actif") or not p: return self.fin("pc")
+        if self.bloque(): self.envoie({"t": "non", "bloque": self.bloque() // 60 + 1}); GLib.timeout_add(700, self.fin, "bloque"); return
+        self.alea = secrets.token_hex(24); self.envoie({"t": "defi", "sel": p["sel"], "n": p["n"], "alea": self.alea, "faux": faux, "reste": ESSAIS - int(r.get("faux") or 0)})
+    def verifie(self, d):
+        p = C.lit(C.REGL).get("pin") or {}; a, self.alea = getattr(self, "alea", ""), ""
+        if not a or not p or self.bloque(): return
+        lie = a + "|" + empreinte(self.offre) + "|" + empreinte(self.reponse); k = bytes.fromhex(p["cle"]); s = lambda q: hmac.new(k, (q + lie).encode(), hashlib.sha256).hexdigest()
+        if not hmac.compare_digest(s("client|"), str(d.get("preuve"))):
+            with C.regle() as r:
+                r["faux"] = int(r.get("faux") or 0) + 1
+                if r["faux"] >= ESSAIS: r["faux"] = 0; r["bloque"] = int(time.time()) + BLOQUE * 60
+            if self.bloque(): avis("Accès refusé", "Quelqu’un a tapé %d codes PIN faux depuis %s. L’accès est bloqué %d minutes." % (ESSAIS, self.depuis, BLOQUE))
+            return self.defi(True)
+        with C.regle() as r: r["faux"] = 0
+        self.ok = True; self.envoie({"t": "ok", "preuve": s("hote|")}); loin(lambda: C.appel("ouvert", {"appel": self.id}, self.S.cle), lambda r: None); self.S.note(); self.previens(); self.P.perdu = lambda: self.fin("panne"); self.P.ouvre(self.branche)
+    def previens(self):
+        def va():
+            self.bulle = subprocess.Popen(["notify-send", "-a", "MyRemote", "-i", APP, "-u", "critical", "-A", "couper=Couper", "Quelqu’un voit ton écran", "Connexion à distance depuis " + self.depuis + "."], stdout=subprocess.PIPE, text=True)
+            if self.bulle.communicate()[0].strip() == "couper": GLib.idle_add(self.fin, "pc")
+        if not ESSAI: threading.Thread(target=va, daemon=True).start()
+    # ---- image et son
+    def branche(self, faute, fd, noeud):
+        if self.fini: return
+        if faute: self.envoie({"t": "panne", "v": faute}); GLib.timeout_add(700, self.fin, "panne"); return
+        Gst = G[0]; src = "videotestsrc is-live=true pattern=ball ! video/x-raw,width=1600,height=900,framerate=30/1 ! identity name=src" if ESSAI else "pipewiresrc name=src fd=%d path=%d do-timestamp=true keepalive-time=500 always-copy=true" % (fd, noeud)
+        self.source = Gst.parse_bin_from_description(src + " ! video/x-raw,max-framerate=30/1 ! queue leaky=downstream max-size-buffers=2 ! videoconvertscale n-threads=4 add-borders=true ! capsfilter name=taille caps=video/x-raw,format=I420,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2", True) if not ESSAI else Gst.parse_bin_from_description(src + " ! queue ! videoconvertscale ! capsfilter name=taille caps=video/x-raw,format=I420", True)
+        self.source.get_by_name("src").get_static_pad("src").connect("notify::caps", lambda p, _: GLib.idle_add(self.mesure, p)); self.ajoute(self.source, "si"); GLib.timeout_add(400, self.regle_debit)
+        if ESSAI: return
+        try: s = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True, timeout=4).stdout.strip()
+        except (OSError, subprocess.SubprocessError): s = ""
+        if re.fullmatch(r"[\w.:+-]+", s): self.son = Gst.parse_bin_from_description('pulsesrc device="%s.monitor" provide-clock=false buffer-time=60000 latency-time=10000 ! audioconvert ! audioresample ! audio/x-raw,rate=48000,channels=2 ! queue leaky=downstream max-size-time=200000000' % s, True); self.son.set_name("son"); self.ajoute(self.son, "ss")
+    def ajoute(self, b, sel):
+        z = self.p.get_by_name(sel); self.p.add(b); d = z.request_pad_simple("sink_%u"); b.get_static_pad("src").link(d); b.sync_state_with_parent()
+        def passe(p, i): GLib.idle_add(lambda: (z.set_property("active-pad", d), self.cle_image(), False)[2]); return G[0].PadProbeReturn.REMOVE
+        d.add_probe(G[0].PadProbeType.BUFFER, passe)
+    def cle_image(self): self.e.get_static_pad("sink").push_event(self.evt()) if False else self.e.get_static_pad("src").send_event(self.evt())
+    @staticmethod
+    def evt(): s = G[0].Structure.new_empty("GstForceKeyUnit"); s.set_value("all-headers", True); return G[0].Event.new_custom(G[0].EventType.CUSTOM_UPSTREAM, s)
+    def mesure(self, pad):
+        c = pad.get_current_caps()
+        if not c or self.fini: return False
+        s = c.get_structure(0); l, h = s.get_value("width"), s.get_value("height"); m = min(1, TAILLE[self.q] / l); self.reel = pad; L, H = int(l * m) // 2 * 2, int(h * m) // 2 * 2
+        self.source.get_by_name("taille").set_property("caps", G[0].Caps.from_string("video/x-raw,format=I420,pixel-aspect-ratio=1/1,width=%d,height=%d" % (L, H))); return False
+    def regle_debit(self, p=0.0):
+        a, b = DEBIT[self.q]; self.debit = max(a, min(b, self.debit * (0.72 if p > 0.08 else 0.88 if p > 0.03 else 1.12 if p < 0.005 else 1))); self.e.set_property("target-bitrate", int(self.debit * 1000)); return False
+    # ---- commandes reçues
+    def recoit(self, t):
+        if self.fini or len(t) > 1000000: return False
+        try: d = json.loads(t); self.fait(d) if self.ok else (self.verifie(d) if d.get("t") == "pin" else None)
+        except (ValueError, TypeError, KeyError, AttributeError) as e: dit("message ignoré :", type(e).__name__)
+        return False
+    def fait(self, d):
+        t = d.get("t"); P = self.P; r = lambda v, a, b: max(a, min(b, float(v)))
+        if t == "m": P.bouge(r(d["x"], 0, 1), r(d["y"], 0, 1))
+        elif t == "b" and d["b"] in SOURIS: self.garde(("b", SOURIS[d["b"]]), d["e"]); P.bouton(SOURIS[d["b"]], 1 if d["e"] else 0)
+        elif t == "r": P.roule(r(d["x"], -2000, 2000), r(d["y"], -2000, 2000))
+        elif t == "k" and d["c"] in T:
+            if d["e"] != 2: self.garde(("k", T[d["c"]]), d["e"]); P.touche(T[d["c"]], 1 if d["e"] else 0) # la répétition est faite par le bureau
+        elif t == "txt":
+            for c in str(d["v"])[:500]: k = 0xff0d if c == "\n" else 0xff09 if c == "\t" else ord(c) if ord(c) < 256 else 0x1000000 | ord(c); P.signe(k, 1); P.signe(k, 0)
+        elif t == "colle": loin(lambda v=str(d["v"])[:200000]: subprocess.run(["wl-copy"], input=v, text=True, timeout=5), lambda r: None)
+        elif t == "copie": loin(lambda: subprocess.run(["wl-paste", "-n", "-t", "text"], capture_output=True, text=True, timeout=5).stdout[:200000], lambda r: self.envoie({"t": "copie", "v": r if isinstance(r, str) else ""}))
+        elif t == "q" and d["v"] in TAILLE:
+            self.q = d["v"]; self.regle_debit()
+            if getattr(self, "reel", None): self.mesure(self.reel)
+        elif t == "net": self.regle_debit(r(d["p"], 0, 1))
+    def garde(self, k, e): (self.bas.add if e else self.bas.discard)(k)
+    # ---- fin
+    def panne(self, _b, m):
+        if self.fini: return
+        x = m.parse_error()[0].message; o = m.src; dit("vidéo :", o.get_name() if o else "", x)
+        while o:
+            if o.get_name() == "son": z = self.p.get_by_name("ss"); z.set_property("active-pad", z.get_static_pad("sink_0")); self.son.set_state(G[0].State.NULL); return # le son manque, l'image continue
+            o = o.get_parent()
+        self.envoie({"t": "panne", "v": ""}); self.fin("panne")
+    def fin(self, motif="parti", dis=True):
+        if self.fini: return False
+        self.fini = True
+        for t, k in self.bas: (self.P.bouton if t == "b" else self.P.touche)(k, 0)
+        if motif == "pc": self.envoie({"t": "fin", "v": "Connexion coupée depuis le PC."})
+        if dis: loin(lambda: C.appel("fin", {"appel": self.id, "motif": motif}, self.S.cle), lambda r: None)
+        b = self.bulle
+        if b and b.poll() is None: b.terminate()
+        GLib.timeout_add(300, self.eteint); self.S.lien = None; self.S.note(); return False
+    def eteint(self): self.P.ferme(); p, self.p = self.p, None; p.get_bus().remove_signal_watch(); threading.Thread(target=p.set_state, args=(G[0].State.NULL,), daemon=True).start(); return False
+
+def avis(t, x): subprocess.Popen(["notify-send", "-a", "MyRemote", "-i", APP, t, x], stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL) if not ESSAI else dit("AVIS", t, x)
+
+# ------------------------------------------------------------------ le service
+class Service:
+    def __init__(self):
+        self.lien = None; self.cle = ""; self.e = {"relie": False, "compte": None}; self.vol = False; self.faits = set(); self.auto = None; self.prochain = 0
+        self.f = Gio.File.new_for_path(C.REGL).monitor_file(Gio.FileMonitorFlags.WATCH_MOVES, None); self.f.connect("changed", lambda *_: self.change()); self.change(); GLib.timeout_add(1000, self.tour)
+    def change(self):
+        r = C.lit(C.REGL); a = bool(r.get("actif") and r.get("pin") and r.get("cle"))
+        if a != self.auto: self.auto = a; (Faux if ESSAI else Portail).autorise(a); self.prochain = 0
+        if not a and self.lien: self.lien.fin("pc")
+        if r.get("cle") != self.cle: self.prochain = 0
+        self.cle = r.get("cle") or ""
+    def note(self): C.ecrit(C.ETAT, {**self.e, "session": {"depuis": self.lien.depuis} if self.lien and self.lien.ok else None})
+    def tour(self):
+        if self.vol or time.monotonic() < self.prochain: return True
+        self.vol = True; r = C.lit(C.REGL)
+        def va():
+            if not r.get("cle"):
+                with C.regle() as d: C.inscrit(d); return None
+            return C.appel("veille", {"actif": self.auto, "nom": C.nom(), "version": C.version()}, r["cle"])
+        def suite(x):
+            self.vol = False; self.prochain = time.monotonic() + (4 if self.auto or r.get("code") else 60 if not r.get("cle") else 600)
+            if isinstance(x, C.Refus):
+                self.prochain = time.monotonic() + 15
+                if x.c == "delie":
+                    with C.regle() as d:
+                        if d.get("cle") == r.get("cle"): [d.pop(k, None) for k in ("cle", "code", "actif")]
+                    self.e = {"relie": False, "compte": None}
+                else: self.e = {**self.e, "faute": str(x)}
+                return self.note()
+            if x is None: self.change(); return self.note() if not self.cle else setattr(self, "prochain", 0)
+            self.e = {"relie": x["relie"], "compte": x["compte"], "vu": int(time.time())}; self.note()
+            if x["relie"] and r.get("code"):
+                with C.regle() as d: d.pop("code", None); d.pop("code_fin", None)
+            a = next((a for a in x["appels"] if a["etat"] == "attente"), None)
+            if self.lien and not any(a["appel"] == self.lien.id for a in x["appels"]) and time.monotonic() - self.lien.debut > 6: self.lien.fin("parti", False)
+            if a and self.auto and a["appel"] not in self.faits:
+                self.faits.add(a["appel"])
+                if self.lien: self.lien.fin("parti", False)
+                try: self.lien = Lien(self, a, x["ice"])
+                except Exception as e: dit("connexion :", e); self.lien = None; loin(lambda: C.appel("fin", {"appel": a["appel"], "motif": "panne"}, self.cle), lambda r: None)
+        loin(va, suite); return True
+
+S = Service(); B = GLib.MainLoop()
+GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, lambda: (S.lien and S.lien.fin("pc"), True)[1])
+def stop():
+    if S.lien: S.lien.fin("pc")
+    GLib.timeout_add(500, B.quit); return False
+GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, stop); GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGINT, stop)
+B.run()

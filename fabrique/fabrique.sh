@@ -4,7 +4,7 @@ set -euxo pipefail
 : "${EDITION:?}" "${REGISTRE:?}" "${VERSION:?}"
 
 cp -a /ctx/systeme/. /
-chmod 0755 /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/bin/foxcyanos-demarrage /usr/lib/systemd/user-environment-generators/60-foxcyanos-sansechec /usr/libexec/foxcyanos/*
+chmod 0755 /usr/bin/foxcyanos-remote /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/bin/foxcyanos-demarrage /usr/lib/systemd/user-environment-generators/60-foxcyanos-sansechec /usr/libexec/foxcyanos/*
 chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.*.policy /usr/share/polkit-1/rules.d/6[01]-foxcyanos-*.rules
 
 # ---- MySurf, seul navigateur du système. L'archive est vérifiée avant d'être posée. ----
@@ -119,6 +119,15 @@ systemctl list-unit-files '*updat*' '*upgrad*' '*uupd*' --no-pager | sed 's/^/FO
 command -v skopeo || dnf5 -y install skopeo; command -v bootc rpm-ostree notify-send
 bash /ctx/fabrique/paquets.sh | tee /usr/share/foxcyanos/paquets.json; jq -e . /usr/share/foxcyanos/paquets.json; jq -e --arg v "$VERSION" 'map(select(.version == $v)) | length == 1' /usr/share/foxcyanos/nouveautes.json
 chmod 0644 /usr/share/foxcyanos/{paquets,nouveautes}.json
+# ---- MyRemote : accès à distance, fermé tant que la personne ne l'active pas ----
+paq=(); for x in "webrtcbin gstreamer1-plugins-bad-free" "nicesrc libnice-gstreamer1" "vp8enc gstreamer1-plugins-good" "opusenc gstreamer1-plugins-base" "pipewiresrc pipewire-gstreamer" "pulsesrc gstreamer1-plugins-good" "videoconvertscale gstreamer1-plugins-base"; do gst-inspect-1.0 "${x% *}" >/dev/null 2>&1 || paq+=("${x#* }"); done
+command -v gst-inspect-1.0 >/dev/null || paq+=(gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free libnice-gstreamer1 pipewire-gstreamer); command -v wl-copy >/dev/null || paq+=(wl-clipboard); command -v pactl >/dev/null || paq+=(pulseaudio-utils)
+[[ ${#paq[@]} -eq 0 ]] || dnf5 -y install $(printf '%s\n' "${paq[@]}" | sort -u)
+for x in webrtcbin nicesrc vp8enc rtpvp8pay opusenc rtpopuspay pipewiresrc pulsesrc videoconvertscale input-selector dtlsenc sctpenc; do gst-inspect-1.0 $x >/dev/null || { echo "MyRemote : il manque $x"; exit 1; }; done
+python3 -c 'import gi; [gi.require_version(x, "1.0") for x in ("Gst", "GstWebRTC", "GstSdp")]; from gi.repository import Gst, GstWebRTC, GstSdp'
+for f in /usr/libexec/foxcyanos/remote /usr/bin/foxcyanos-remote /usr/share/foxcyanos/remote/commun.py; do python3 -c "compile(open('$f').read(), '$f', 'exec')"; done
+desktop-file-validate /usr/share/applications/fr.foxcyan.remote.desktop
+systemctl --global enable foxcyanos-remote.service
 systemctl enable foxcyanos-maj.timer
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
 command -v mokutil grub2-editenv grub2-script-check konsole; 

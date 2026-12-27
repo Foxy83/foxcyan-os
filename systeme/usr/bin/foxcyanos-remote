@@ -1,0 +1,137 @@
+#!/usr/bin/python3
+"""MyRemote : l'interrupteur qui autorise, ou non, l'accès à ce PC depuis remote.foxcyan.fr. Fermé par défaut."""
+import os, subprocess, sys, threading, time
+sys.path.insert(0, os.environ.get("FOXREMOTE_LIB", "/usr/share/foxcyanos/remote"))
+import commun as C
+import gi
+gi.require_version("Gtk", "4.0"); gi.require_version("Gdk", "4.0")
+from gi.repository import Gdk, Gio, GLib, Gtk, Pango
+
+CSS = """
+window,window.background{background:linear-gradient(180deg,#06242d 0%,#03141a 42%,#02090c 100%);color:#eafcff;font-family:Roboto,"Noto Sans",sans-serif;}
+headerbar{background:transparent;border:0;box-shadow:none;color:#eafcff;min-height:44px;}
+headerbar button{color:#d5f1f5;}
+.titre{font-size:29px;font-weight:800;letter-spacing:-.6px;color:#fff;}
+.dit{font-size:15px;color:#b9d6dc;}
+.ligne{padding:18px 20px;border-radius:16px;border:1px solid rgba(0,229,255,.18);background:linear-gradient(180deg,rgba(13,48,60,.7),rgba(5,20,26,.8));}
+.ligne.on{border-color:#00e5ff;background:linear-gradient(180deg,rgba(0,110,128,.5),rgba(5,24,31,.85));}
+.ligne.vu{border-color:#ffcf7a;background:rgba(74,52,14,.45);}
+.nom{font-size:17px;font-weight:700;color:#fff;}
+.sous{font-size:14px;color:#a9c9d0;}
+.code{font-size:44px;font-weight:800;letter-spacing:8px;color:#00e5ff;font-family:"Roboto Mono","Noto Sans Mono",monospace;}
+.mal{font-size:14px;color:#ff9db0;}
+.pilule{padding:10px 24px;border-radius:99px;border:0;background:#00e5ff;background-image:none;color:#00171c;font-size:15px;font-weight:700;box-shadow:none;transition:all 180ms;}
+.pilule:hover{background:#7df6ff;box-shadow:0 0 22px rgba(0,229,255,.45);}
+.creuse{padding:9px 20px;border-radius:99px;border:1px solid rgba(0,229,255,.45);background:rgba(0,229,255,.07);background-image:none;color:#dffbff;font-weight:600;box-shadow:none;transition:all 180ms;}
+.creuse:hover{background:rgba(0,229,255,.18);border-color:#00e5ff;}
+.pilule:disabled,.creuse:disabled{opacity:.4;}
+button:focus-visible{outline:2px solid #fff;outline-offset:2px;}
+switch{background:#1d3f4a;border:0;}switch:checked{background:#00e5ff;}switch slider{background:#eafcff;}
+entry,passwordentry,entry.password{min-height:50px;border-radius:12px;border:1px solid rgba(0,229,255,.3);background:#02090c;color:#fff;font-size:21px;letter-spacing:4px;}
+"""
+def lab(t, c="", **k): return Gtk.Label(label=t, css_classes=c.split(), xalign=k.pop("xalign", 0), wrap=True, wrap_mode=Pango.WrapMode.WORD_CHAR, natural_wrap_mode=Gtk.NaturalWrapMode.NONE, **k)
+def but(t, c, f, **k): b = Gtk.Button(label=t, css_classes=[c], valign=Gtk.Align.CENTER, **k); b.connect("clicked", lambda *_: f()); return b
+def pile(*l, s=4, **k):
+    b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=s, **k)
+    for x in l: b.append(x)
+    return b
+def rang(c, *l):
+    b = Gtk.Box(spacing=16, css_classes=("ligne " + c).split())
+    for x in l: b.append(x)
+    return b
+def a_part(f, suite):
+    def va():
+        try: r = f()
+        except C.Refus as e: r = e
+        GLib.idle_add(lambda: (suite(r), False)[1])
+    threading.Thread(target=va, daemon=True).start()
+
+class Fenetre(Gtk.ApplicationWindow):
+    def __init__(self, app):
+        super().__init__(application=app, title="MyRemote", default_width=660, default_height=620); self.set_size_request(360, 440); self.cle = None; self.code = ""; self.faute = ""; self.occupe = False
+        self.set_titlebar(Gtk.HeaderBar(title_widget=Gtk.Label(label="")))
+        self.b = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=14, margin_start=28, margin_end=28, margin_bottom=28, margin_top=4)
+        tete = Gtk.Box(spacing=18, margin_bottom=8); tete.append(Gtk.Image(icon_name="fr.foxcyan.remote", pixel_size=76)); tete.append(pile(lab("MyRemote", "titre"), lab("Ouvre l’écran de ce PC depuis un autre appareil, sur remote.foxcyan.fr.", "dit"), valign=Gtk.Align.CENTER, hexpand=True)); self.b.append(tete)
+        self.z = pile(s=14); self.b.append(self.z); d = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=self.b); d.get_child().set_scroll_to_focus(False); self.set_child(d)
+        self.tour(); GLib.timeout_add(700, self.tour)
+    def tour(self):
+        r, e = C.lit(C.REGL), C.lit(C.ETAT); k = (r.get("cle"), r.get("actif"), bool(r.get("pin")), r.get("code"), (r.get("bloque") or 0) > time.time(), e.get("relie"), e.get("compte"), bool(e.get("faute")), str(e.get("session")), self.faute, self.occupe)
+        if k != self.cle: self.cle = k; self.dessine(r, e)
+        return True
+    def dessine(self, r, e):
+        while (x := self.z.get_first_child()): self.z.remove(x)
+        met = self.z.append; s = e.get("session")
+        if s: met(rang("vu", pile(lab("Quelqu’un voit ton écran", "nom"), lab("Connexion en cours depuis " + s["depuis"] + ".", "sous"), hexpand=True), but("Couper", "pilule", self.coupe)))
+        if not r.get("cle") or (r.get("code") and not e.get("relie")):
+            if r.get("code"):
+                met(rang("", pile(lab("Relie ce PC à ton compte", "nom"), lab("Sur remote.foxcyan.fr, choisis « Relier un PC » et tape ce code. Il marche pendant 15 minutes.", "sous"), lab(r["code"][:4] + " " + r["code"][4:], "code", margin_top=10, margin_bottom=6), self.boutons(but("Ouvrir MyRemote", "pilule", self.site), but("Nouveau code", "creuse", self.demande)), hexpand=True)))
+            else:
+                met(rang("", pile(lab("Aucun Foxcyan ID sur ce PC", "nom"), lab("Relie-le à ton compte pour pouvoir y accéder à distance.", "sous"), self.boutons(but("Relier ce PC", "pilule", self.demande, sensitive=not self.occupe)), hexpand=True)))
+            if self.faute: met(lab(self.faute, "mal"))
+            return
+        on = bool(r.get("actif")); i = Gtk.Switch(active=on, valign=Gtk.Align.CENTER); i.update_property([Gtk.AccessibleProperty.LABEL], ["Autoriser l’accès à distance"]); i.connect("state-set", self.bascule)
+        qui = e.get("compte") or "ton Foxcyan ID"
+        met(rang("on" if on else "", pile(lab("Autoriser l’accès à distance", "nom"), lab("%s peut ouvrir l’écran de ce PC avec le code PIN." % qui if on else "Accès fermé. Sur remote.foxcyan.fr, ce PC apparaît grisé.", "sous"), hexpand=True), i))
+        if on: met(rang("", pile(lab("Code PIN", "nom"), lab("Gardé sur ce PC seulement. Cinq erreurs bloquent l’accès pendant 15 minutes.", "sous"), hexpand=True), but("Changer", "creuse", lambda: self.pin(False))))
+        if (r.get("bloque") or 0) > time.time(): met(rang("vu", pile(lab("Accès bloqué", "nom"), lab("Plusieurs codes PIN faux viennent d’être essayés.", "sous"), hexpand=True), but("Débloquer", "creuse", self.debloque)))
+        met(rang("", pile(lab("Ce PC", "nom"), lab(C.nom() + ", relié à " + qui + ".", "sous"), hexpand=True), but("Délier", "creuse", self.delie)))
+        met(lab("Le PC doit rester allumé, avec ta session ouverte. Une notification s’affiche ici dès que quelqu’un se connecte.", "sous", margin_top=4))
+        if e.get("faute"): met(lab(e["faute"], "mal"))
+    def boutons(self, *l):
+        b = Gtk.Box(spacing=10, margin_top=12)
+        for x in l: b.append(x)
+        return b
+    def site(self): Gio.AppInfo.launch_default_for_uri("https://remote.foxcyan.fr/", None)
+    def coupe(self): subprocess.Popen(["systemctl", "--user", "kill", "-s", "SIGUSR1", "foxcyanos-remote.service"])
+    def debloque(self):
+        with C.regle() as d: d["bloque"] = 0; d["faux"] = 0
+    def demande(self):
+        self.faute = ""; self.occupe = True; self.tour()
+        def f():
+            r = C.appel("code", {"machine": C.machine(), "nom": C.nom(), "version": C.version()})
+            with C.regle() as d: d.update(cle=r["cle"], code=r["code"], actif=False)
+        def suite(x): self.occupe = False; self.faute = str(x) if isinstance(x, C.Refus) else ""; self.tour()
+        a_part(f, suite)
+    def delie(self):
+        d = Gtk.AlertDialog(message="Délier ce PC ?", detail="Il disparaît de remote.foxcyan.fr et l’accès à distance s’arrête.", buttons=["Annuler", "Délier"], cancel_button=0, default_button=0)
+        def f(x, r):
+            try:
+                if x.choose_finish(r) != 1: return
+            except GLib.Error: return
+            with C.regle() as d:
+                k = d.pop("cle", ""); d.pop("code", None); d["actif"] = False; j = C.lit(C.JETON).get("jeton")
+                if isinstance(j, str): d["refuse"] = C.hashlib.sha256(j.encode()).hexdigest() # ne se relie pas tout seul juste après
+            a_part(lambda: C.appel("oublie", {}, k), lambda _: self.tour())
+        d.choose(self, None, f)
+    def bascule(self, i, v):
+        if v == bool(C.lit(C.REGL).get("actif")): return False
+        if v: GLib.idle_add(lambda: (self.pin(True), False)[1]); return True
+        with C.regle() as d: d["actif"] = False
+        return False
+    def pin(self, active):
+        w = Gtk.Window(transient_for=self, modal=True, title="Code PIN", default_width=430, resizable=False); a, b = Gtk.PasswordEntry(show_peek_icon=True), Gtk.PasswordEntry(show_peek_icon=True); m = lab("", "mal")
+        a.update_property([Gtk.AccessibleProperty.LABEL], ["Code PIN"]); b.update_property([Gtk.AccessibleProperty.LABEL], ["Encore une fois"])
+        def ok(*_):
+            p = a.get_text()
+            if len(p) < 6: return m.set_label("Six chiffres au minimum. Des lettres sont possibles aussi.")
+            if len(set(p)) < 3 or p in "01234567890123456789" or p in "98765432109876543210": return m.set_label("Ce code se devine trop facilement.")
+            if p != b.get_text(): return m.set_label("Les deux codes sont différents.")
+            v.set_sensitive(False)
+            def f():
+                k = C.derive(p)
+                with C.regle() as d:
+                    d.update(pin=k, faux=0, bloque=0)
+                    if active: d["actif"] = True
+            a_part(f, lambda _: (w.destroy(), self.tour()))
+        def ferme(*_): w.destroy(); self.cle = None; self.tour(); return True
+        w.connect("close-request", ferme); v = but("Activer l’accès" if active else "Enregistrer", "pilule", ok); a.connect("activate", lambda *_: b.grab_focus()); b.connect("activate", ok); bs = self.boutons(but("Annuler", "creuse", ferme), v); bs.set_halign(Gtk.Align.END)
+        w.set_titlebar(Gtk.HeaderBar(title_widget=Gtk.Label(label=""))); w.set_child(pile(lab("Choisis un code PIN", "titre"), lab("Il sera demandé à chaque connexion. Foxcyan ne le connaît pas et ne peut pas le retrouver.", "dit"), lab("Code PIN", "sous", margin_top=8), a, lab("Encore une fois", "sous"), b, m, bs, s=8, margin_start=26, margin_end=26, margin_bottom=24, margin_top=2)); w.present(); a.grab_focus()
+
+class Appli(Gtk.Application):
+    def __init__(self): super().__init__(application_id="fr.foxcyan.remote")
+    def do_activate(self):
+        f = self.get_active_window()
+        if not f:
+            Gtk.Settings.get_default().set_property("gtk-application-prefer-dark-theme", True); s = Gtk.CssProvider(); s.load_from_data(CSS, -1); Gtk.StyleContext.add_provider_for_display(Gdk.Display.get_default(), s, Gtk.STYLE_PROVIDER_PRIORITY_USER); Gtk.Window.set_default_icon_name("fr.foxcyan.remote"); f = Fenetre(self)
+        f.present()
+if __name__ == "__main__": sys.exit(Appli().run(sys.argv))

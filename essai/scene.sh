@@ -20,6 +20,13 @@ F notify-send -a MyMusic -u critical -i dialog-warning "Batterie faible" "Il res
 sleep 9; P 09-apres
 G c,1556,876 2; P 10-centre; G c,1535,273 2; P 11-silence
 G k,esc; F foxcyanos-maj; sleep 9; P 12-maj; G k,alt+f4; G c,1400,120; G k,meta_l+e; sleep 8; P 13-win-e; U gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "['file:///usr/share/foxcyanos/edition']" "" > /dev/ttyS0 2>&1; sleep 5; P 14-montre; cat /run/foxcyanos/maj.json > /dev/ttyS0; systemctl list-timers --all --no-pager > /dev/ttyS0; systemctl --failed --no-pager > /dev/ttyS0
+# MyRemote : la fenêtre, puis une vraie connexion jouée sur le PC lui-même
+chmod 666 /dev/ttyS0; systemctl --user -M foxy@ is-active foxcyanos-remote.service > /dev/ttyS0 2>&1; F foxcyanos-remote; sleep 7; P 19-remote-appli; G k,alt+f4
+mkdir -p /run/systemd/user/foxcyanos-remote.service.d; printf '[Service]\nEnvironment=FOXREMOTE_SITE=http://127.0.0.1:8377\n' > /run/systemd/user/foxcyanos-remote.service.d/essai.conf
+U python3 -c 'import sys; sys.path.insert(0, "/usr/share/foxcyanos/remote"); import commun as C
+with C.regle() as d: d.update(cle="a" * 64, actif=True, pin=C.derive("428193"))' > /dev/ttyS0 2>&1
+systemctl --user -M foxy@ daemon-reload; F sh -c '/usr/libexec/essai-remote 428193 /dev/ttyS0 > /dev/ttyS0 2>&1'; sleep 2; systemctl --user -M foxy@ restart foxcyanos-remote.service; sleep 55
+journalctl -b _UID=1000 --user-unit foxcyanos-remote.service --no-pager -o cat | tail -30 | cut -c1-250 > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep -i "portal" | tail -12 | cut -c1-250 > /dev/ttyS0
 sleep 1; F pkexec /usr/libexec/foxcyanos/maj installe; sleep 6; F foxcyanos-maj; sleep 7; P 15-avance; G c,1280,876 2; P 16-icone; G k,esc
 for k in $(seq 60); do sleep 5; grep -q '"avance": null' /run/foxcyanos/maj.json && break; done; sleep 4; P 17-prete; sed 's/"points": \[[^]]*\]//g' /run/foxcyanos/maj.json > /dev/ttyS0; echo > /dev/ttyS0
 U pkexec /usr/libexec/foxcyanos/maj gele 7 2>&1 | cut -c1-200 > /dev/ttyS0; sleep 3; P 18-gel

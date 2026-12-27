@@ -1,4 +1,9 @@
 [
+  { "version": "0.6", "titre": "Ton PC à distance", "points": [
+    "MyRemote : ouvre l’écran de ce PC depuis remote.foxcyan.fr, avec la souris, le clavier et le son",
+    "Accès fermé par défaut : une case à cocher et un code PIN choisi sur le PC",
+    "Une notification s’affiche à chaque connexion, avec un bouton pour couper"
+  ] },
   { "version": "0.5", "titre": "Nouvelle barre, mode sans échec", "points": [
     "Barre d’applications refaite : dégradé cyan sombre, icônes qui se soulèvent, aperçu des fenêtres en direct",
     "Centre de notifications animé, avec « Ne pas déranger » pour 1 heure, 4 heures ou jusqu’au lendemain",
