@@ -1,4 +1,4 @@
-name: PowerUp Studio
+name: MyEngine
 on:
   push: { branches: [moteur] }
 env: { SOURCE: 4.8-stable }

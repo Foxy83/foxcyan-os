@@ -1,6 +1,6 @@
 @tool
 extends Window
-## Panneau Foxcyan de PowerUp Studio : connexion au Foxcyan ID, projets rangés dans MyDrive, publication sur PowerUp.
+## Panneau Foxcyan de MyEngine : connexion au Foxcyan ID, projets rangés dans MyDrive, publication sur PowerUp.
 
 const SITE := "https://powerup.foxcyan.fr"
 const GENRES := [["arcade", "Arcade"], ["platformer", "Plateformes"], ["rpg", "RPG"], ["action", "Action"], ["aventure", "Aventure"], ["puzzle", "Réflexion"], ["course", "Course"], ["strategie", "Stratégie"], ["simulation", "Simulation"], ["horreur", "Horreur"], ["autre", "Autre"]]
@@ -742,7 +742,7 @@ func _modeles(cibles: Array) -> String:
 				if not r.ok:
 					return r.message
 				if r.get("version") != ed.version_modeles():
-					return "Une nouvelle version de PowerUp Studio est sortie. Installe-la depuis powerup.foxcyan.fr/studio, puis recommence."
+					return "Une nouvelle version de MyEngine est sortie. Installe-la depuis engine.foxcyan.fr, puis recommence."
 			for f in r.fichiers.get(c, []):
 				manque[f.nom] = f
 	DirAccess.make_dir_recursive_absolute(ou)
