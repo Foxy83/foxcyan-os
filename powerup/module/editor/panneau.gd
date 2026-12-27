@@ -1,6 +1,6 @@
 @tool
 extends Window
-## Panneau Foxcyan de MyEngine : connexion au Foxcyan ID, projets rangés dans MyDrive, publication sur PowerUp.
+## Panneau Foxcyan de MyEngine : connexion au Foxcyan ID, projets rangés dans MyCloud, publication sur PowerUp.
 
 const SITE := "https://powerup.foxcyan.fr"
 const GENRES := [["arcade", "Arcade"], ["platformer", "Plateformes"], ["rpg", "RPG"], ["action", "Action"], ["aventure", "Aventure"], ["puzzle", "Réflexion"], ["course", "Course"], ["strategie", "Stratégie"], ["simulation", "Simulation"], ["horreur", "Horreur"], ["autre", "Autre"]]
@@ -139,7 +139,7 @@ func _construit() -> void:
 	vues["code"] = _vue_code()
 	var onglets := TabContainer.new()
 	onglets.size_flags_vertical = Control.SIZE_EXPAND_FILL
-	onglets.add_child(_nomme(_marge(16, _vue_drive()), "MyDrive"))
+	onglets.add_child(_nomme(_marge(16, _vue_drive()), "MyCloud"))
 	if not gestionnaire:
 		var d := ScrollContainer.new()
 		d.horizontal_scroll_mode = ScrollContainer.SCROLL_MODE_DISABLED
@@ -184,7 +184,7 @@ func _vue_connexion() -> Control:
 	var t := _taille(_texte("Tes jeux avec ton Foxcyan ID"), 22)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var p := _texte("Range tes projets dans MyDrive, retrouve-les sur tous tes ordinateurs et publie tes jeux sur PowerUp.\nC’est gratuit, sans pub, et le studio marche aussi sans compte.", 0, "a9c8d1")
+	var p := _texte("Range tes projets dans MyCloud, retrouve-les sur tous tes ordinateurs et publie tes jeux sur PowerUp.\nC’est gratuit, sans pub, et le studio marche aussi sans compte.", 0, "a9c8d1")
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(p)
 	var b := _bouton("Se connecter", _connecte, true)
@@ -217,7 +217,7 @@ func _vue_drive() -> Control:
 	var v := _colonne()
 	if not gestionnaire:
 		var h := HBoxContainer.new()
-		var p := _texte("Range « %s » dans MyDrive. L’ancienne version reste dans l’historique du fichier." % _nom_projet(), 0, "a9c8d1")
+		var p := _texte("Range « %s » dans MyCloud. L’ancienne version reste dans l’historique du fichier." % _nom_projet(), 0, "a9c8d1")
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(p)
 		var b := _bouton("Ranger ce projet", _range, true)
@@ -225,7 +225,7 @@ func _vue_drive() -> Control:
 		h.add_child(b)
 		v.add_child(h)
 		v.add_child(HSeparator.new())
-	v.add_child(_taille(_texte("Tes projets dans MyDrive"), 16))
+	v.add_child(_taille(_texte("Tes projets dans MyCloud"), 16))
 	liste = ItemList.new()
 	liste.size_flags_vertical = Control.SIZE_EXPAND_FILL
 	liste.item_selected.connect(func(_i: int) -> void: b_ouvre.disabled = false)
@@ -509,7 +509,7 @@ func _rafraichit() -> void:
 		return
 	moi = r
 	tete.text = r.nom
-	sous_tete.text = "MyDrive : %s sur %s" % [_poids(int(r.utilise)), _poids(int(r.quota))]
+	sous_tete.text = "MyCloud : %s sur %s" % [_poids(int(r.utilise)), _poids(int(r.quota))]
 	_montre("ici")
 	await _charge_projets()
 	if not gestionnaire:
@@ -575,7 +575,7 @@ func _deconnecte() -> void:
 	_dit("")
 
 
-# ---------------------------------------------------------------- MyDrive
+# ---------------------------------------------------------------- MyCloud
 
 func _nom_projet() -> String:
 	var n := str(ProjectSettings.get_setting("application/config/name", "")).strip_edges()
@@ -622,12 +622,12 @@ func _range() -> void:
 	if ed.zippe(z, f, PackedStringArray()) != OK:
 		_fin("Impossible de préparer le projet : vérifie qu’il reste de la place sur ton disque.", true)
 		return
-	var r := await _envoie("depose&nom=" + _nom_projet().uri_encode(), z, "Envoi dans MyDrive")
+	var r := await _envoie("depose&nom=" + _nom_projet().uri_encode(), z, "Envoi dans MyCloud")
 	DirAccess.remove_absolute(z)
 	if not r.ok:
 		_fin(r.message, true)
 		return
-	_fin("« %s » est rangé dans MyDrive." % _nom_projet(), false, r.url, "Voir dans MyDrive")
+	_fin("« %s » est rangé dans MyCloud." % _nom_projet(), false, r.url, "Voir dans MyCloud")
 	_charge_projets()
 
 

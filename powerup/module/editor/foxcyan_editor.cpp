@@ -211,7 +211,7 @@ FoxcyanEditorPlugin::FoxcyanEditorPlugin() {
 	Button *b = memnew(Button);
 	b->set_text("Foxcyan");
 	b->set_theme_type_variation("FlatButton");
-	b->set_tooltip_text(String::utf8("Ranger ce projet dans MyDrive ou publier ton jeu sur PowerUp"));
+	b->set_tooltip_text(String::utf8("Ranger ce projet dans MyCloud ou publier ton jeu sur PowerUp"));
 	b->connect(SceneStringName(pressed), callable_mp(this, &FoxcyanEditorPlugin::_ouvre));
 	add_control_to_container(CONTAINER_TOOLBAR, b);
 }

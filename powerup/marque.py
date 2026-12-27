@@ -62,7 +62,7 @@ if (Path(__file__).parent / 'module').is_dir():
     shutil.rmtree(S / 'modules/foxcyan', ignore_errors=True); shutil.copytree(Path(__file__).parent / 'module', S / 'modules/foxcyan')
     ed('editor/project_manager/project_manager.cpp',
        ('#include "editor/asset_library', '#include "modules/foxcyan/editor/foxcyan_editor.h"\n#include "editor/asset_library'),
-       ('\t\tquick_settings_button = memnew(Button);', '\t\tButton *foxcyan_btn = memnew(Button);\n\t\tfoxcyan_btn->set_flat(true);\n\t\tfoxcyan_btn->set_text("MyDrive");\n\t\tfoxcyan_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_foxcyan));\n\t\tright_hbox->add_child(foxcyan_btn);\n\n\t\tquick_settings_button = memnew(Button);'),
+       ('\t\tquick_settings_button = memnew(Button);', '\t\tButton *foxcyan_btn = memnew(Button);\n\t\tfoxcyan_btn->set_flat(true);\n\t\tfoxcyan_btn->set_text("MyCloud");\n\t\tfoxcyan_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_foxcyan));\n\t\tright_hbox->add_child(foxcyan_btn);\n\n\t\tquick_settings_button = memnew(Button);'),
        ('void ProjectManager::_show_quick_settings() {', 'void ProjectManager::_foxcyan() {\n\tif (!foxcyan_panneau) {\n\t\tfoxcyan_panneau = FoxcyanEditor::cree_panneau(true);\n\t\tERR_FAIL_NULL(foxcyan_panneau);\n\t\tadd_child(foxcyan_panneau);\n\t}\n\tfoxcyan_panneau->call("ouvre");\n}\n\nvoid ProjectManager::_show_quick_settings() {'))
     ed('editor/project_manager/project_manager.h', ('\tvoid _show_quick_settings();', '\tvoid _show_quick_settings();\n\tWindow *foxcyan_panneau = nullptr;\n\tvoid _foxcyan();'))
     ed('platform/web/js/libs/library_godot_os.js',

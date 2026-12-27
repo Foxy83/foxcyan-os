@@ -16,9 +16,14 @@ def trou(m,s): return m&~objet(s)
 E=trou(objet(cube),f'<polygon points="{pt(*rentre(F[2],.46))}" fill="#fff" stroke="#fff" stroke-width="12" stroke-linejoin="round"/>')
 q=lambda x,y,t='':f'<rect x="{x}" y="{y}" width="146" height="146" rx="34" fill="#fff"/>'
 A=objet(q(470,545)+q(640,545)+q(470,715)+'<path d="M713 715v88M669 768l44 44 44-44M654 850h118" fill="none" stroke="#fff" stroke-width="30" stroke-linecap="round" stroke-linejoin="round"/>')
+# manette : deux poignées, une croix, deux boutons
+M=trou(objet('<path d="M548 600h160c70 0 104 40 120 118 14 66 14 128-34 140-46 12-72-34-104-66H566c-32 32-58 78-104 66-48-12-48-74-34-140 16-78 50-118 120-118z" fill="#fff" stroke="#fff" stroke-width="14" stroke-linejoin="round"/>'),'<path d="M545 652v76M507 690h76" stroke="#fff" stroke-width="27" stroke-linecap="round"/><circle cx="690" cy="708" r="19" fill="#fff"/><circle cx="732" cy="670" r="19" fill="#fff"/>')
+# cartons empilés, et mallette
+K=trou(objet('<rect x="452" y="704" width="170" height="150" rx="20" fill="#fff"/><rect x="640" y="704" width="170" height="150" rx="20" fill="#fff"/><rect x="546" y="536" width="170" height="150" rx="20" fill="#fff"/>'),''.join(f'<rect x="{x}" y="{y}" width="40" height="58" rx="5" fill="#fff"/>' for x,y in((517,694),(705,694),(611,526))))
+B=trou(objet('<path d="M560 604v-26a34 34 0 0 1 34-34h72a34 34 0 0 1 34 34v26" fill="none" stroke="#fff" stroke-width="32"/><rect x="452" y="600" width="356" height="244" rx="40" fill="#fff"/>'),'<path d="M440 716q190 62 380 0" fill="none" stroke="#fff" stroke-width="17"/><rect x="606" y="704" width="48" height="66" rx="13" fill="#fff"/>')
 def nom(t,w):
     f=ImageFont.truetype('/tmp/lo/outfit800.ttf',600); S=Image.new('L',(5000,920),0); d=ImageDraw.Draw(S); x=80
-    for ch in t: d.text((x,20),ch,font=f,fill=255); x+=f.getlength(ch)-14
+    for ch in t: d.text((x,20),ch,font=f,fill=255); x+=f.getlength(ch)-(2 if 'Stock' in t or 'Work' in t else 14)
     b=S.getbbox(); S=S.crop((b[0]-30,b[1]-30,b[2]+30,b[3]+30)); k=w/(b[2]-b[0]); S=S.resize((int(S.width*k),int(S.height*k)),Image.LANCZOS)
     return np.array(S.filter(ImageFilter.GaussianBlur(4)))>128 # coins arrondis, comme les autres
 def trace(m):
@@ -29,7 +34,7 @@ def svg(m,w,h,mx=0,c='#00e5ff',fond=''):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{fond}<g transform="translate({tx:.3f} {ty:.3f}) scale({k:.6f})"><path transform="translate(0 {m.shape[0]}) scale(.1 -.1)" fill="{c}" d="{trace(m)}"/></g></svg>'
 def tuile(s): return f'<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#103039"/><stop offset="1" stop-color="#050d12"/></linearGradient></defs><rect x="{s*.03}" y="{s*.03}" width="{s*.94}" height="{s*.94}" rx="{s*.24}" fill="url(#f)" stroke="#00e5ff" stroke-opacity=".7" stroke-width="{s*.022}"/>'
 G={}
-for t,o,id in(('MyEngine',E,'engine'),('MyApps',A,'apps')):
+for t,o,id in(('MyEngine',E,'engine'),('MyApps',A,'apps'),('Arcade',M,'arcade'),('Stash',K,'stock'),('MyWork',B,'work')):
     s=fox|o; N=nom(t,1330 if id=='engine' else 1080); L=max(W,N.shape[1])+40; full=np.zeros((1090+N.shape[0]+20,L),bool); ox=(L-W)//2+20; full[:1070,ox-0:ox+W][:,:]=s[:1070,:full[:,ox:ox+W].shape[1]]; nx=(L-N.shape[1])//2
     hh=min(N.shape[0],full.shape[0]-1062); full[1062:1062+hh,nx:nx+N.shape[1]]|=N[:hh]; mot=np.pad(N,8)
     G[id]=dict(plein=full,signe=s,mot=mot,objet=o)
