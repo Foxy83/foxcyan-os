@@ -5,7 +5,7 @@ F() { U systemd-run --user --quiet --collect "$@" > /dev/ttyS0 2>&1; }
 P() { echo "ESSAI-PHOTO $1" > /dev/ttyS0; sleep 3; }
 G() { echo "ESSAI-GESTE $1" > /dev/ttyS0; sleep "${2:-1.5}"; }
 until pgrep -x plasmashell >/dev/null; do sleep 2; done; sleep 40
-systemctl start foxcyanos-maj.service; systemctl status foxcyanos-maj.service --no-pager -n 6 > /dev/ttyS0 2>&1; sleep 34; P 00-annonce; sleep 9
+systemctl start foxcyanos-maj.service; systemctl status foxcyanos-maj.service --no-pager -n 6 > /dev/ttyS0 2>&1; sleep 34; P 00-annonce; sleep 9; G c,1539,876 2; P 00-centre; G k,esc
 U busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'print("theme " + theme + " "); for (const p of panels()) print(p.height + " " + p.widgets().map(w => w.type).join(" ") + " ")' > /dev/ttyS0 2>&1
 U kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
 G c,800,300; G k,esc; P 01-bureau

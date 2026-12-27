@@ -39,7 +39,8 @@ PlasmoidItem {
     Timer { interval: root.travail || root.expanded ? 1500 : 30000; repeat: true; running: true; triggeredOnStart: true; onTriggered: root.lance("cat /run/foxcyanos/maj.json") }
 
     // une seule annonce par version, même après un redémarrage
-    onEChanged: {
+    onEChanged: Qt.callLater(previens) // après le recalcul de « neuve » et « mot »
+    function previens() {
         const cle = prete ? "" : neuve ? String(e.neuf.empreinte) : ""
         if (cle && cle !== Plasmoid.configuration.annoncee) { Plasmoid.configuration.annoncee = cle; annonce(mot, (e.neuf.titre && !entretien ? e.neuf.titre + ". " : "") + "Rien ne s’installe sans toi.") }
     }
