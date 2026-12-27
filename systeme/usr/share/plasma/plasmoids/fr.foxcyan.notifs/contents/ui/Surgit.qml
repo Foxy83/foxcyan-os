@@ -17,11 +17,12 @@ Window {
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     width: 400
     height: Math.max(1, Math.min(Screen.height * 0.8, hauteur))
-    property real hauteur: 1
+    property real hauteur: 160
     readonly property real voulue: liste.contentHeight + 28
     onVoulueChanged: if (voulue > hauteur) { rentre.stop(); hauteur = voulue } else rentre.restart()
     Timer { id: rentre; interval: 420; onTriggered: f.hauteur = f.voulue }
-    visible: liste.count > 0 || rentre.running
+    // le compte du modèle : celui de la liste n'est à jour qu'une fois la fenêtre affichée
+    visible: (modele ? modele.count : 0) > 0 || rentre.running
     LayerShell.Window.scope: "notification"
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorRight

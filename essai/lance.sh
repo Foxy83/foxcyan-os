@@ -25,7 +25,7 @@ photo() { echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/nul
 if [[ "${s0:-}" == @bureau ]]; then # la scène demande elle-même ses photos et ses gestes
   n=0
   while ((SECONDS - d < 900)) && kill -0 $q; do
-    mapfile -t l < <(tr -d '\r' < "vues/${P:-a}serie.txt" | grep -ao "ESSAI-[A-Z]* *[a-zA-Z0-9,+-]*")
+    mapfile -t l < <(tr -d '\r' < "vues/${P:-a}serie.txt" | grep -ao "ESSAI-[A-Z]* *[a-zA-Z0-9_,+-]*")
     while ((n < ${#l[@]})); do case "${l[n]}" in *PHOTO*) photo "${l[n]#* }";; *GESTE*) python3 "$(dirname "$0")/geste.py" "${l[n]#* }";; *FINI*) break 2;; esac; n=$((n + 1)); done
     sleep 0.15
   done

@@ -59,7 +59,7 @@ class Fenetre(Gtk.ApplicationWindow):
         super().__init__(application=app, title="Mises à jour", default_width=1060, default_height=780)
         self.set_size_request(380, 480); self.e = None; self.occupe = ""; self.faute = ""; self.applis = None; self.cle = None; self.essai = 0
         h = Gtk.HeaderBar(); h.set_title_widget(Gtk.Label(label="")); self.set_titlebar(h)
-        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=30, margin_end=30, margin_bottom=30); s = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=v); self.set_child(s)
+        v = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=16, margin_start=30, margin_end=30, margin_bottom=30); s = self.defile = Gtk.ScrolledWindow(hscrollbar_policy=Gtk.PolicyType.NEVER, child=v); s.get_child().set_scroll_to_focus(False); self.set_child(s)
         t = Gtk.Box(spacing=20); v.append(t); t.append(Gtk.Image(icon_name="foxcyanos-maj", pixel_size=72)); m = Gtk.Box(orientation=Gtk.Orientation.VERTICAL, spacing=4, hexpand=True, valign=Gtk.Align.CENTER); t.append(m)
         self.titre = lab("Je regarde…", "titre"); self.dit = lab("", "dit"); self.barre = Gtk.ProgressBar(visible=False, margin_top=8); [m.append(x) for x in (self.titre, self.dit, self.barre)]
         self.actions = Gtk.Box(spacing=10, valign=Gtk.Align.CENTER); t.append(self.actions)
