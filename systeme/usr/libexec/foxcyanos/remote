@@ -165,7 +165,7 @@ class Lien:
         if self.fini: return
         if faute: self.envoie({"t": "panne", "v": faute}); GLib.timeout_add(700, self.fin, "panne"); return
         Gst = G[0]; src = "videotestsrc is-live=true pattern=ball ! video/x-raw,width=1600,height=900,framerate=30/1 ! identity name=src" if ESSAI else "pipewiresrc name=src fd=%d path=%d do-timestamp=true keepalive-time=500 always-copy=true" % (fd, noeud)
-        self.source = Gst.parse_bin_from_description(src + " ! video/x-raw,width=[16,16384],height=[16,16384] ! queue leaky=downstream max-size-buffers=2 ! videorate drop-only=true ! video/x-raw,framerate=[0/1,30/1] ! videoconvertscale n-threads=4 add-borders=true ! capsfilter name=taille caps=video/x-raw,format=I420,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2", True) if not ESSAI else Gst.parse_bin_from_description(src + " ! queue ! videoconvertscale ! capsfilter name=taille caps=video/x-raw,format=I420", True)
+        self.source = Gst.parse_bin_from_description(src + " ! video/x-raw,width=[16,16384],height=[16,16384] ! capssetter caps=video/x-raw,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2 ! videorate drop-only=true ! video/x-raw,framerate=[0/1,30/1] ! videoconvertscale n-threads=4 add-borders=true ! capsfilter name=taille caps=video/x-raw,format=I420,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2", True) if not ESSAI else Gst.parse_bin_from_description(src + " ! queue ! videoconvertscale ! capsfilter name=taille caps=video/x-raw,format=I420", True)
         self.source.get_by_name("src").get_static_pad("src").connect("notify::caps", lambda p, _: GLib.idle_add(self.mesure, p)); self.ajoute(self.source, "si"); GLib.timeout_add(400, self.regle_debit)
         if ESSAI: return
         try: s = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True, timeout=4).stdout.strip()
@@ -273,9 +273,12 @@ class Service:
         loin(va, suite); return True
 
 S = Service(); B = GLib.MainLoop()
-GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGUSR1, lambda: (S.lien and S.lien.fin("pc"), True)[1])
+try:
+    gi.require_version("GLibUnix", "2.0"); from gi.repository import GLibUnix; signaux = GLibUnix.signal_add
+except (ValueError, ImportError, AttributeError): signaux = GLib.unix_signal_add
+signaux(GLib.PRIORITY_HIGH, signal.SIGUSR1, lambda: (S.lien and S.lien.fin("pc"), True)[1])
 def stop():
     if S.lien: S.lien.fin("pc")
     GLib.timeout_add(500, B.quit); return False
-GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGTERM, stop); GLib.unix_signal_add(GLib.PRIORITY_HIGH, signal.SIGINT, stop)
+signaux(GLib.PRIORITY_HIGH, signal.SIGTERM, stop); signaux(GLib.PRIORITY_HIGH, signal.SIGINT, stop)
 B.run()

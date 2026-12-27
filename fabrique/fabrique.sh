@@ -123,7 +123,7 @@ chmod 0644 /usr/share/foxcyanos/{paquets,nouveautes}.json
 paq=(); for x in "webrtcbin gstreamer1-plugins-bad-free" "nicesrc libnice-gstreamer1" "vp8enc gstreamer1-plugins-good" "opusenc gstreamer1-plugins-base" "pipewiresrc pipewire-gstreamer" "pulsesrc gstreamer1-plugins-good" "videoconvertscale gstreamer1-plugins-base"; do gst-inspect-1.0 "${x% *}" >/dev/null 2>&1 || paq+=("${x#* }"); done
 command -v gst-inspect-1.0 >/dev/null || paq+=(gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free libnice-gstreamer1 pipewire-gstreamer); command -v wl-copy >/dev/null || paq+=(wl-clipboard); command -v pactl >/dev/null || paq+=(pulseaudio-utils)
 [[ ${#paq[@]} -eq 0 ]] || dnf5 -y install $(printf '%s\n' "${paq[@]}" | sort -u)
-for x in webrtcbin nicesrc vp8enc rtpvp8pay opusenc rtpopuspay pipewiresrc pulsesrc videoconvertscale input-selector dtlsenc sctpenc; do gst-inspect-1.0 $x >/dev/null || { echo "MyRemote : il manque $x"; exit 1; }; done
+for x in capssetter webrtcbin nicesrc vp8enc rtpvp8pay opusenc rtpopuspay pipewiresrc pulsesrc videoconvertscale input-selector dtlsenc sctpenc; do gst-inspect-1.0 $x >/dev/null || { echo "MyRemote : il manque $x"; exit 1; }; done
 python3 -c 'import gi; [gi.require_version(x, "1.0") for x in ("Gst", "GstWebRTC", "GstSdp")]; from gi.repository import Gst, GstWebRTC, GstSdp'
 for f in /usr/libexec/foxcyanos/remote /usr/bin/foxcyanos-remote /usr/share/foxcyanos/remote/commun.py; do python3 -c "compile(open('$f').read(), '$f', 'exec')"; done
 desktop-file-validate /usr/share/applications/fr.foxcyan.remote.desktop
