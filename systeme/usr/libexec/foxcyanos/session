@@ -8,7 +8,15 @@ case "${LANG:-}" in fr*)
   if [ ! -e "$HOME/.steam" ]; then
     mkdir -p "$HOME/.steam"
     printf '"Registry"\n{\n\t"HKCU"\n\t{\n\t\t"Software"\n\t\t{\n\t\t\t"Valve"\n\t\t\t{\n\t\t\t\t"Steam"\n\t\t\t\t{\n\t\t\t\t\t"language"\t\t"french"\n\t\t\t\t}\n\t\t\t}\n\t\t}\n\t}\n}\n' > "$HOME/.steam/registry.vdf"
-  fi ;;
+  else # Steam déjà ouvert sous une ancienne version : une seule fois, et jamais pendant qu'il tourne
+    v="$HOME/.local/state/foxcyanos/steam-francais"; r="$HOME/.steam/registry.vdf"
+    if [ ! -e "$v" ] && [ -f "$r" ] && ! pgrep -u "$(id -u)" -x steam >/dev/null; then
+      mkdir -p "${v%/*}"
+      if grep -qi '"language"' "$r"; then sed -i -E 's/("language"[[:space:]]+")english"/\1french"/I' "$r"; else sed -i -E '0,/^([[:space:]]*)"Steam"[[:space:]]*$/!b;//{n;s/$/\n\t\t\t\t\t"language"\t\t"french"/}' "$r"; fi
+      : > "$v"
+    fi
+  fi
+  [ "$(flatpak --user config --get languages 2>/dev/null)" = "fr;en" ] || flatpak --user config --set languages 'fr;en' 2>/dev/null ;;
 esac
 o="$HOME/.local/opt/mysurf/outils/mysurf-outils"; [ -x "$o" ] || o=/usr/share/foxcyanos/mysurf/outils/mysurf-outils
 [ -x "$o" ] && exec "$o" chroma
