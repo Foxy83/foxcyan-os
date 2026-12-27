@@ -302,7 +302,7 @@ func (t *Travail) note(ctx context.Context) error {
 	for i := range t.Fichiers {
 		x := t.Fichiers[i]
 		e := envoi{x.Nom, x.Cible, x.Taille, x.Empreinte, 0}
-		if t.Drive && rate == nil {
+		if t.Drive && rate == nil && !(x.Cible == "linux" && len(t.Fichiers) > 1 && filepath.Ext(x.Nom) == "") {
 			t.etape("Copie de " + x.Nom + " dans MyDrive")
 			g, err := os.Open(filepath.Join(t.Sortie, x.Nom))
 			if err == nil {

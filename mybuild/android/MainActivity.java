@@ -166,8 +166,9 @@ public class MainActivity extends Activity {
                 if (web && (chezNous(u) || dedans || (Build.VERSION.SDK_INT >= 24 && r.isRedirect()) || !r.hasGesture())) return false;
                 dehors(u); return true;
             }
+            @Override public void onPageStarted(WebView v, String u, Bitmap i) { rate = false; }
             @Override public void onPageCommitVisible(WebView v, String u) { if (!rate && erreur != null) erreur.setVisibility(View.GONE); cacheAttente(); }
-            @Override public void onPageFinished(WebView v, String u) { cacheAttente(); rate = false; CookieManager.getInstance().flush(); }
+            @Override public void onPageFinished(WebView v, String u) { cacheAttente(); CookieManager.getInstance().flush(); }
             @Override public void onReceivedError(WebView v, WebResourceRequest r, WebResourceError e) { if (r.isForMainFrame() && e.getErrorCode() != ERROR_UNSUPPORTED_SCHEME) horsLigne(); }
             @Override public boolean onRenderProcessGone(WebView v, RenderProcessGoneDetail d) { recreate(); return true; }
         });
