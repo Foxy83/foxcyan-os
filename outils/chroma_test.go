@@ -63,7 +63,7 @@ func TestLumieres(t *testing.T) {
 	if p == nil || p.appareils()[0]["nom"] != "Clavier d'essai" || p.appareils()[0]["n"] != 7 {
 		t.Fatal("OpenRGB", p)
 	}
-	p.pose(reglageC{"statique", "#00ffff", 1, 1, true}, 0)
+	p.pose(reglageC{Effet: "statique", Couleur: "#00ffff", Vitesse: 1, Lum: 1, On: true}, 0)
 	b := <-recu
 	if len(b) != 6+28 || b[6] != 0 || b[7] != 255 || b[8] != 255 {
 		t.Fatal(b)
@@ -79,8 +79,8 @@ func TestLumieres(t *testing.T) {
 	if z == nil {
 		t.Fatal("Razer")
 	}
-	z.pose(reglageC{"statique", "#00ffff", 1, 1, true}, 0)
-	z.pose(reglageC{"vague", "#00ffff", 1, 1, true}, 1)
+	z.pose(reglageC{Effet: "statique", Couleur: "#00ffff", Vitesse: 1, Lum: 1, On: true}, 0)
+	z.pose(reglageC{Effet: "vague", Couleur: "#00ffff", Vitesse: 1, Lum: 1, On: true}, 1)
 	for len(vus) > 0 {
 		s := <-vus
 		if len(s) > 150 {
@@ -89,3 +89,27 @@ func TestLumieres(t *testing.T) {
 		t.Log(s)
 	}
 }
+
+func TestAsus(t *testing.T) {
+	f := &faux{}
+	a := &asus{h: f, nom: "x", pas: -1}
+	r := reglageC{Effet: "statique", Couleur: "#00ffff", Vitesse: 1, Lum: 1, On: true}
+	a.pose(r, 0)
+	a.pose(r, 1)
+	if len(f.l) != 3 || f.l[0][1] != 0xb3 || f.l[0][4] != 0 || f.l[0][5] != 255 || f.l[2][1] != 0xb4 {
+		t.Fatal(f.l)
+	}
+	f.l = nil
+	r.monte = 0.3
+	a.pose(r, 1)
+	for _, x := range f.l {
+		if x[1] == 0xb4 {
+			t.Fatal("rien ne doit être gardé pendant l'animation")
+		}
+	}
+}
+
+type faux struct{ l [][]byte }
+
+func (f *faux) rapport(b []byte) error { f.l = append(f.l, b); return nil }
+func (f *faux) ferme()                 {}

@@ -13,10 +13,18 @@ type openrazer struct {
 	d   []string
 	n   []string
 	der string
+	mat map[string][2]int
 }
 
 func bus(a ...string) string {
 	b, e := exec.Command("busctl", append([]string{"--user", "--timeout=3", "call", "org.razer"}, a...)...).Output()
+	if e != nil {
+		return ""
+	}
+	return strings.TrimSpace(string(b))
+}
+func sysBus(a ...string) string {
+	b, e := exec.Command("busctl", append([]string{"--system", "--timeout=2", "call"}, a...)...).Output()
 	if e != nil {
 		return ""
 	}
@@ -52,6 +60,9 @@ func (o *openrazer) appareils() (l []M) {
 
 // le matériel fait lui-même les effets : une seule demande suffit
 func (o *openrazer) pose(r reglageC, t float64) error {
+	if r.monte > 0 {
+		return o.trame(r)
+	}
 	c := couleur(r.Couleur)
 	k := func(i int) string { return strconv.Itoa(int(math.Round(c[i] * r.Lum))) }
 	cle := r.Effet + k(0) + "," + k(1) + "," + k(2)
@@ -80,14 +91,54 @@ func (o *openrazer) pose(r reglageC, t float64) error {
 	}
 	return nil
 }
+
+// le chargement se dessine touche par touche sur les appareils qui ont une matrice
+func (o *openrazer) trame(r reglageC) error {
+	o.der = ""
+	if o.mat == nil {
+		o.mat = map[string][2]int{}
+		for _, d := range o.d {
+			f := strings.Fields(bus("/org/razer/device/"+d, "razer.device.misc", "getMatrixDimensions"))
+			if len(f) == 4 {
+				a, _ := strconv.Atoi(f[2])
+				b, _ := strconv.Atoi(f[3])
+				if a > 0 && b > 0 && a <= 12 && b <= 40 {
+					o.mat[d] = [2]int{a, b}
+				}
+			}
+		}
+	}
+	for d, m := range o.mat {
+		b := []string{}
+		for y := 0; y < m[0]; y++ {
+			b = append(b, strconv.Itoa(y), "0", strconv.Itoa(m[1]-1))
+			for x := 0; x < m[1]; x++ {
+				c := r.charge((float64(x) + 0.5) / float64(m[1]))
+				b = append(b, strconv.Itoa(int(c[0])), strconv.Itoa(int(c[1])), strconv.Itoa(int(c[2])))
+			}
+		}
+		p := "/org/razer/device/" + d
+		bus(append([]string{p, "razer.device.lighting.chroma", "setKeyRow", "ay", strconv.Itoa(len(b))}, b...)...)
+		bus(p, "razer.device.lighting.chroma", "setCustom")
+	}
+	return nil
+}
 func (o *openrazer) ferme() {}
 func ponts() (l []pont) {
 	if p := ouvreOpenRazer(); p != nil {
 		l = append(l, p)
 	}
-	if p := ouvreRGB(); p != nil {
+	rgbOuvert := ouvreRGB()
+	if rgbOuvert != nil {
+		l = append(l, rgbOuvert)
+	}
+	asus := rgbOuvert == nil || !strings.Contains(strings.ToLower(nomsDe(rgbOuvert)), "asus")
+	if p := ouvreAsus(); asus && p != nil {
+		l = append(l, p)
+	} else if p := ouvreLeds(); asus && p != nil {
 		l = append(l, p)
 	}
 	return
 }
+func demarreC(bool)                 {} // FoxcyanOS le lance avec la session
 func chromaUneFois(r reglageC) bool { return r.fixe() }

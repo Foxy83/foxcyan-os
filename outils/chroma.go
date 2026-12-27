@@ -26,7 +26,12 @@ type reglageC struct {
 	Vitesse float64 `json:"vitesse"`
 	Lum     float64 `json:"lum"`
 	On      bool    `json:"on"`
+	Intro   bool    `json:"intro"` // le chargement qui remplit le clavier à l'ouverture de la session
+	monte   float64 // avancement du chargement en cours, 0 : aucun
 }
+
+// durée du chargement : la lumière traverse le matériel, tout s'éclaire, puis l'effet choisi prend la suite
+const dureeIntro = 2.6
 
 var ch struct {
 	sync.Mutex
@@ -35,6 +40,7 @@ var ch struct {
 	app  []M
 	stop chan struct{}
 	chg  bool
+	voir time.Time // chargement demandé depuis l'appli ou à l'ouverture de la session
 }
 
 func fichierC() string {
@@ -45,7 +51,7 @@ func fichierC() string {
 	return filepath.Join(d, dossierFx, "chroma.json")
 }
 func litC() reglageC {
-	r := reglageC{"statique", "#00ffff", 1, 1, true}
+	r := reglageC{Effet: "statique", Couleur: "#00ffff", Vitesse: 1, Lum: 1, On: true, Intro: true}
 	if b, e := os.ReadFile(fichierC()); e == nil {
 		json.Unmarshal(b, &r)
 	}
@@ -66,6 +72,9 @@ func teinte(h float64) rgb {
 
 // couleur d'une lumière placée à p (0 à 1) à l'instant t
 func (r reglageC) a(p, t float64) rgb {
+	if r.monte > 0 {
+		return r.charge(p)
+	}
 	c := couleur(r.Couleur)
 	k := r.Lum
 	t *= r.Vitesse
@@ -83,17 +92,35 @@ func (r reglageC) a(p, t float64) rgb {
 	}
 	return rgb{c[0] * k, c[1] * k, c[2] * k}
 }
+func (r reglageC) charge(p float64) rgb {
+	c, k := couleur(r.Couleur), 0.0
+	if r.Effet == "eteint" || r.Effet == "spectre" || r.Effet == "arc" {
+		c = couleur("#00ffff")
+	}
+	if tete := r.monte / 0.8 * 1.08; r.monte < 0.8 {
+		if p <= tete {
+			k = 0.3 + 0.7*math.Exp(-(tete-p)*9) // la tête brille, la partie remplie reste douce
+		} else {
+			k = 0.02
+		}
+	} else {
+		k = 1 - 0.7*math.Abs(math.Cos((r.monte-0.8)/0.2*math.Pi)) // tout s'allume d'un coup
+	}
+	k *= max(0.3, r.Lum)
+	return rgb{c[0] * k, c[1] * k, c[2] * k}
+}
 func (r reglageC) fixe() bool { return r.Effet == "statique" || r.Effet == "eteint" }
 
 func chroma(d Demande) M {
 	ch.Lock()
 	defer ch.Unlock()
 	if d.K == "met" {
-		ch.r = reglageC{d.Effet, d.Couleur, min(4, max(0.2, d.Vitesse)), min(1, max(0, d.Lum)), d.On}
+		ch.r = reglageC{Effet: d.Effet, Couleur: d.Couleur, Vitesse: min(4, max(0.2, d.Vitesse)), Lum: min(1, max(0, d.Lum)), On: d.On, Intro: d.Intro}
 		b, _ := json.Marshal(ch.r)
 		if f := fichierC(); f != "" && len(d.L) == 0 { // « essai » : montré sans être gardé
 			os.MkdirAll(filepath.Dir(f), 0755)
 			os.WriteFile(f, b, 0644)
+			demarreC(ch.r.On)
 		}
 		ch.chg = true
 		if !ch.va {
@@ -101,6 +128,12 @@ func chroma(d Demande) M {
 		}
 	} else if ch.r.Effet == "" {
 		ch.r = litC()
+	}
+	if d.K == "charge" { // « Voir » : le chargement tout de suite
+		ch.voir = time.Now()
+		if ch.r.On && !ch.va {
+			lance()
+		}
 	}
 	return M{"reglage": ch.r, "appareils": vide(ch.app), "va": ch.va}
 }
@@ -118,10 +151,38 @@ func lance() {
 		var ps []pont
 		essai := time.Time{}
 		t0 := time.Now()
+		sig := time.Time{}
 		for {
+			if service && occupeC() {
+				for _, p := range ps {
+					p.ferme()
+				}
+				ps = nil
+				for occupeC() {
+					time.Sleep(time.Second)
+				}
+				ch.Lock()
+				ch.r, ch.chg, ch.voir = litC(), true, time.Time{}
+				ch.Unlock()
+				essai = time.Time{}
+			} else if !service && time.Since(sig) > 2*time.Second {
+				sig = time.Now()
+				os.MkdirAll(filepath.Dir(signalC()), 0755)
+				os.WriteFile(signalC(), nil, 0644)
+			}
 			ch.Lock()
 			r, chg := ch.r, ch.chg
 			ch.chg = false
+			if !ch.voir.IsZero() && len(ps) > 0 {
+				if time.Since(ch.voir) > 20*time.Second { // demandé avant que le matériel réponde
+					ch.voir = time.Now()
+				}
+				if r.monte = time.Since(ch.voir).Seconds() / dureeIntro; r.monte >= 1 {
+					r.monte, ch.voir, chg = 0, time.Time{}, true
+				} else {
+					r.monte = max(r.monte, 0.001)
+				}
+			}
 			ch.Unlock()
 			if !r.On {
 				for _, p := range ps {
@@ -141,10 +202,13 @@ func lance() {
 					l = append(l, p.appareils()...)
 				}
 				ch.Lock()
+				if !ch.voir.IsZero() {
+					ch.voir = time.Now()
+				}
 				ch.app = l
 				ch.Unlock()
 			}
-			if chg || !r.fixe() || time.Since(t0).Milliseconds()%2000 < 80 {
+			if chg || r.monte > 0 || !r.fixe() || time.Since(t0).Milliseconds()%2000 < 80 {
 				var k []pont
 				for _, p := range ps {
 					if p.pose(r, time.Since(t0).Seconds()) == nil {
@@ -159,13 +223,27 @@ func lance() {
 		}
 	}()
 }
+
+// L'appli MyChroma ouverte a la main sur les lumières : elle le signale, et le service attend qu'elle ait fini.
+func signalC() string { return strings.TrimSuffix(fichierC(), ".json") + ".ouvert" }
+func occupeC() bool {
+	i, e := os.Stat(signalC())
+	return e == nil && time.Since(i.ModTime()) < 5*time.Second
+}
+
+var service bool
+
 func chromaService() {
+	service = true
 	r := litC()
 	if !r.On {
 		return
 	}
 	ch.Lock()
 	ch.r, ch.chg = r, true
+	if r.Intro {
+		ch.voir = time.Now()
+	}
 	lance()
 	ch.Unlock()
 	if chromaUneFois(r) {
@@ -180,7 +258,7 @@ type openrgb struct {
 	c    net.Conn
 	n    []int
 	noms []string
-	der  string
+	pos  [][]float64 // place de chaque lumière, de gauche (0) à droite (1)
 }
 
 func (o *openrgb) env(dev, cmd uint32, d []byte) error {
@@ -226,7 +304,7 @@ func (l *lecture) s() string {
 	l.i += n
 	return v
 }
-func fiche1(b []byte) (nom string, n int, err error) {
+func fiche1(b []byte) (nom string, n int, pos []float64, err error) {
 	defer func() {
 		if recover() != nil {
 			err = fmt.Errorf("fiche illisible")
@@ -247,8 +325,25 @@ func fiche1(b []byte) (nom string, n int, err error) {
 	for z := l.u16(); z > 0; z-- {
 		l.s()
 		l.i += 12
-		n += l.u32()
-		l.i += l.u16()
+		k := l.u32()
+		q := make([]float64, k)
+		for i := range q {
+			q[i] = (float64(i) + 0.5) / float64(max(1, k))
+		}
+		if m := l.u16(); m >= 8 { // plan des touches : lignes, colonnes, numéro de chaque lumière
+			h, w := l.u32(), l.u32()
+			for y := 0; y < h; y++ {
+				for x := 0; x < w; x++ {
+					if v := l.u32(); v < k {
+						q[v] = (float64(x) + 0.5) / float64(w)
+					}
+				}
+			}
+		} else {
+			l.i += m
+		}
+		n += k
+		pos = append(pos, q...)
 	}
 	return
 }
@@ -268,13 +363,13 @@ func ouvreRGB() pont {
 		return nil
 	}
 	for i := 0; i < int(binary.LittleEndian.Uint32(b)) && i < 64; i++ {
-		n, k := "", 0
+		n, k, q := "", 0, []float64(nil)
 		if o.env(uint32(i), 1, nil) == nil {
 			if x, e := o.lit(1); e == nil {
-				n, k, _ = fiche1(x)
+				n, k, q, _ = fiche1(x)
 			}
 		}
-		o.n, o.noms = append(o.n, k), append(o.noms, n)
+		o.n, o.noms, o.pos = append(o.n, k), append(o.noms, n), append(o.pos, q)
 		o.env(uint32(i), 1100, nil)
 	}
 	return o
@@ -294,7 +389,11 @@ func (o *openrgb) pose(r reglageC, t float64) error {
 		binary.LittleEndian.PutUint32(d, uint32(len(d)))
 		binary.LittleEndian.PutUint16(d[4:], uint16(n))
 		for k := 0; k < n; k++ {
-			c := r.a(float64(k)/float64(n), t)
+			p := float64(k) / float64(n)
+			if len(o.pos[i]) == n {
+				p = o.pos[i][k]
+			}
+			c := r.a(p, t)
 			d[6+4*k], d[7+4*k], d[8+4*k] = byte(c[0]), byte(c[1]), byte(c[2])
 		}
 		if e := o.env(uint32(i), 1050, d); e != nil {
@@ -354,7 +453,7 @@ func (z *razer) pose(r reglageC, t float64) error {
 	}
 	for i, k := range typesRazer {
 		v := M{"effect": "CHROMA_STATIC", "param": M{"color": bgr(r.a(float64(i)/6, t))}}
-		if k == "keyboard" && (r.Effet == "vague" || r.Effet == "arc") {
+		if k == "keyboard" && (r.monte > 0 || r.Effet == "vague" || r.Effet == "arc") {
 			g := make([][]int, 6)
 			for y := range g {
 				g[y] = make([]int, 22)

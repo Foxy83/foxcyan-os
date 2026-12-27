@@ -573,9 +573,31 @@ func ponts() (l []pont) {
 	if p := ouvreRazer(); p != nil {
 		l = append(l, p)
 	}
-	if p := ouvreRGB(); p != nil {
-		l = append(l, p)
+	rgbOuvert := ouvreRGB()
+	if rgbOuvert != nil {
+		l = append(l, rgbOuvert)
+	}
+	if rgbOuvert == nil || !strings.Contains(strings.ToLower(nomsDe(rgbOuvert)), "asus") {
+		if p := ouvreAsus(); p != nil {
+			l = append(l, p)
+		}
 	}
 	return
+}
+
+// Windows : les lumières reviennent à chaque ouverture de session, tant qu'elles sont allumées dans MyChroma
+func demarreC(on bool) {
+	k := `HKCU\Software\Microsoft\Windows\CurrentVersion\Run`
+	if !on {
+		c := exec.Command("reg", "delete", k, "/v", "MyChroma", "/f")
+		cache(c)
+		c.Run()
+		return
+	}
+	if x, e := os.Executable(); e == nil {
+		c := exec.Command("reg", "add", k, "/v", "MyChroma", "/t", "REG_SZ", "/d", `"`+x+`" chroma`, "/f")
+		cache(c)
+		c.Run()
+	}
 }
 func chromaUneFois(reglageC) bool { return false }

@@ -1,0 +1,4 @@
+/* MySurf : barres de défilement au néon. Un site qui a ses propres couleurs les garde. */
+:root{scrollbar-color:#00d5ec transparent}
+@-moz-document url-prefix("chrome:"),url-prefix("about:"),url-prefix("moz-extension:"){*{scrollbar-color:#00d5ec transparent!important}}
+@-moz-document url-prefix("about:preferences"),url-prefix("about:settings"){#ms-tele{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin:0 0 18px;padding:0;border:0}#ms-tele legend{margin-bottom:10px;padding:0;font-weight:600}#ms-tele label{display:flex;gap:12px;align-items:flex-start;padding:14px;border:1px solid rgba(0,229,255,.25);border-radius:12px;cursor:pointer}#ms-tele label:has(:checked){border-color:#00e5ff;background:rgba(0,229,255,.09)}#ms-tele input{accent-color:#00e5ff;margin:3px 0 0}#ms-tele b,#ms-tele small{display:block}#ms-tele small{margin-top:3px;opacity:.75;font-size:.9em}}

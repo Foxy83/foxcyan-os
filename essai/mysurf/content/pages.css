@@ -1,0 +1,37 @@
+/* pages internes aux couleurs de MySurf ; pas de rubriques de compte : elles ne servent pas ici */
+@-moz-document url-prefix("about:"), url-prefix("chrome://browser/content/"), url-prefix("chrome://mozapps/content/") {
+  :root { --background-color-canvas: #061319 !important; --in-content-page-background: #061319 !important; --background-color-box: #0b2029 !important; --in-content-box-background: #0b2029 !important; --color-accent-primary: #00e5ff !important; --link-color: #5ff0ff !important; }
+}
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings"), url-prefix("about:addons") {
+  #backupGroup, #backup-group, setting-group[groupid="backup"], setting-group:is([groupid="profiles"], [groupid="profilePane"]), #profilesGroup, #policies-container, #policies-container-content, #firefoxSuggestBox, #dataCollectionGroup, #category-more-from-mozilla, #category-sync, #category-experimental, #category-ai-features, .settings-redesign-promo, setting-group:is([groupid="account"], [groupid="sync"], [groupid="accountDisabled"], [groupid="telemetry"], [groupid="dataCollection"]) { display: none !important; }
+}
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings"), url-prefix("about:addons") { input:is([type="search"], [type="text"], :not([type])) { background-color: #04141b !important; } }
+@-moz-document url("about:addons") { #recommendations, recommended-addon-list, .discopane-intro { display: none !important; } }
+@-moz-document url-prefix("about:privatebrowsing") { html.private, .private, body { background: radial-gradient(120% 90% at 50% 0, #0b3541, #030c11 70%) !important; } :root { --content-search-handoff-ui-background-color: #04141b !important; } .info, .info-border { background: #0b2029 !important; border-color: #17434f !important; } }
+
+@-moz-document url-prefix("about:newtab"), url-prefix("about:home"), url-prefix("chrome://browser/content/blanktab.html") { html, body { background: #030c11 !important; } }
+/* paramètres et extensions : colonne centrée, menu en pastilles, grands champs de recherche */
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings") {
+  .main-content { align-items: center !important; padding-top: 0 !important; } .pane-container { width: 720px !important; max-width: calc(100vw - 340px) !important; margin-inline: auto !important; }
+  #search-container { position: sticky !important; top: 0 !important; z-index: 4 !important; padding: 14px 0 !important; background: #061319 !important; }
+  #categories, moz-page-nav { width: 290px !important; }
+  setting-group { margin-bottom: 0 !important; } .main-content, #categories { scrollbar-width: thin !important; } h2#heading { font-size: 21px !important; } moz-page-header .icon { display: none !important; }
+  /* titre au-dessus, réglages dans la carte */
+  setting-group moz-card:has(> moz-fieldset[hasheading]) { --msc: transparent; --msp: 0px; } setting-group moz-card > moz-fieldset[hasheading] { --msc: #0b2029; --msf: #0b2029; --msfp: 16px 20px; --msp: initial; } moz-fieldset > * { --msf: transparent; --msfp: 0px; }
+  fieldset #inputs { background: var(--msf, transparent) !important; padding: var(--msfp, 0px) !important; border-radius: 14px !important; } .moz-card #content { padding-inline: var(--msp, 22px) !important; } moz-box-item, moz-box-link { --box-border-color: transparent !important; }
+  legend { font-weight: 600 !important; }
+}
+@-moz-document url("about:addons"), url-prefix("about:addons#") {
+  #content { display: flex !important; flex-direction: column !important; align-items: center !important; } #content > *, .main-search, .main-heading, #main { width: 720px !important; max-width: 100% !important; box-sizing: border-box !important; margin-inline: 0 !important; padding-inline: 0 !important; }
+  .sticky-container { width: 720px !important; max-width: 100% !important; } .search-label, recommended-extensions-section, recommended-themes-section, .recommended-heading { display: none !important; }
+  .main-search { justify-content: stretch !important; } search-addons { flex: 1 !important; } search-addons moz-input-search { flex: 1 !important; width: 100% !important; }
+  .card.addon { overflow: hidden !important; } .addon-badge-recommended, .addon-badge-private-browsing-allowed { display: none !important; } .card-heading-image { width: 720px !important; max-width: none !important; height: 96px !important; object-fit: cover !important; border-radius: 14px 14px 0 0 !important; } addon-page-header { margin-bottom: 6px !important; } .main-heading { margin-top: 18px !important; }
+}
+@-moz-document url-prefix("about:preferences"), url-prefix("about:settings"), url-prefix("about:addons") {
+  .page-nav-heading { font-size: 22px !important; } moz-page-nav, categories-box { --page-nav-gap: 2px !important; padding-inline-start: 0 !important; margin-inline-start: 0 !important; }
+  moz-page-nav-button { margin: 0 !important; background: none !important; border: 0 !important; outline: 0 !important; box-shadow: none !important; } moz-card { background: var(--msc, #0b2029) !important; border: 0 !important; border-radius: 14px !important; box-shadow: none !important; } .page-nav-heading-wrapper { padding-inline-start: 24px !important; } nav { margin-inline: 0 !important; }
+  button:has(> .page-nav-icon), a.moz-page-nav-link { appearance: none !important; min-height: 42px !important; padding-inline-start: 24px !important; border-radius: 0 21px 21px 0 !important; border: 0 !important; font-weight: 500 !important; } button[selected]:has(> .page-nav-icon) { background: rgba(0, 229, 255, .16) !important; color: #5ff0ff !important; } button[selected]:has(> .page-nav-icon)::before { display: none !important; }
+  .moz-card, .card.addon { border: 0 !important; border-radius: 14px !important; background: var(--msc, #0b2029) !important; box-shadow: none !important; }
+  .content-wrapper input[type="search"], moz-input-search input { min-height: 42px !important; border-radius: 21px !important; border-color: transparent !important; background-color: #0c2630 !important; padding-inline: 44px 18px !important; background-position-x: 16px !important; }
+  moz-input-search input:focus, moz-input-search input:focus-visible { border-color: #00e5ff !important; outline: 0 !important; }
+}

@@ -28,6 +28,7 @@ type Demande struct {
 	Couleur string   `json:"couleur"`
 	Vitesse float64  `json:"vitesse"`
 	Lum     float64  `json:"lum"`
+	Intro   bool     `json:"intro"`
 }
 
 type Proc struct {

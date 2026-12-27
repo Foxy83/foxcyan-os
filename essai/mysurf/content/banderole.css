@@ -1,0 +1,68 @@
+/* MySurf : bandeaux d'information. Chargé dans chaque bandeau par infobar.css. */
+@media not (prefers-contrast) {
+  :host(.infobar) {
+    --n: var(--ms, #00e5ff);
+    --message-bar-border-color: color-mix(in srgb, var(--n) 30%, transparent) !important;
+    --message-bar-border-radius: 12px;
+    background: linear-gradient(100deg, color-mix(in srgb, var(--n) 13%, #030c11), #030c11 60%) !important;
+    color: #e9f8fb !important;
+  }
+  :host(.infobar)::before { background-image: none !important; background-color: var(--n) !important; }
+
+  /* bandeaux de MySurf : néon et houle */
+  :host([value^="mysurf-"]) {
+    overflow: hidden;
+    isolation: isolate;
+    border-color: color-mix(in srgb, var(--n) 55%, transparent) !important;
+    background: radial-gradient(60% 260% at 0 50%, color-mix(in srgb, var(--n) 24%, transparent), transparent), #020a0e !important;
+    box-shadow: inset 0 0 18px color-mix(in srgb, var(--n) 16%, transparent) !important;
+    animation: ms-entre .6s cubic-bezier(.2, .9, .25, 1) both;
+  }
+  /* la houle, deux vagues qui défilent sans fin */
+  :host([value^="mysurf-"])::before, :host([value^="mysurf-"])::after {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: auto auto 0 0;
+    width: calc(100% + 320px);
+    height: 26px;
+    border-radius: 0;
+    background: var(--n) !important;
+    mask: url('data:image/svg+xml,<svg xmlns="http://www.w3.org/2000/svg" width="320" height="26"><path d="M0 13C40 13 40 4 80 4s40 18 80 18 40-18 80-18 40 9 80 9v13H0z"/></svg>') 0 0 / 320px 26px repeat-x;
+    opacity: .16;
+    animation: ms-houle 9s linear infinite;
+  }
+  :host([value^="mysurf-"])::after { opacity: .1; height: 20px; animation-duration: 14s; animation-direction: reverse; }
+  :host([value^="mysurf-"]) .container { min-height: 40px; padding-inline: 14px 8px; position: relative; }
+  /* un reflet traverse le bandeau à son arrivée, puis de temps en temps */
+  :host([value^="mysurf-"]) .container::before {
+    content: "";
+    position: absolute;
+    z-index: -1;
+    inset: 0 auto 0 0;
+    width: 220px;
+    pointer-events: none;
+    background: linear-gradient(100deg, transparent, color-mix(in srgb, var(--n) 34%, transparent), transparent);
+    animation: ms-reflet 8s .35s ease-in-out infinite both;
+  }
+  :host([value^="mysurf-"]) .icon-container { display: none; }
+  :host([value^="mysurf-"]) .text-container::before {
+    content: "";
+    width: 24px;
+    height: 24px;
+    align-self: center;
+    background: url("chrome://branding/content/about-logo.svg") center / contain no-repeat;
+    animation: ms-flotte 3.2s ease-in-out infinite;
+  }
+  :host([value^="mysurf-"]) .text-container { align-items: center; gap: 12px; padding-block: 4px; }
+  :host([value^="mysurf-"]) .message { font-size: 14px; font-weight: 600; font-variant-numeric: tabular-nums; }
+
+  @keyframes ms-entre { from { opacity: 0; transform: translateY(-14px); } }
+  @keyframes ms-houle { to { transform: translateX(-320px); } }
+  @keyframes ms-reflet { from { transform: translateX(-240px); } 30%, to { transform: translateX(100vw); } }
+  @keyframes ms-flotte { 0%, 100% { transform: translateY(1.5px) rotate(-3deg); } 50% { transform: translateY(-1.5px) rotate(3deg); } }
+}
+@media (prefers-reduced-motion) {
+  :host([value^="mysurf-"]), :host([value^="mysurf-"])::before, :host([value^="mysurf-"])::after, :host([value^="mysurf-"]) .container::before, :host([value^="mysurf-"]) .text-container::before { animation: none; }
+  :host([value^="mysurf-"]) .container::before { display: none; }
+}
