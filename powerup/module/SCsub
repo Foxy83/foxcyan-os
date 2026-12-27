@@ -1,0 +1,22 @@
+#!/usr/bin/env python
+from misc.utility.scons_hints import *
+
+Import("env")
+Import("env_modules")
+
+env_foxcyan = env_modules.Clone()
+
+
+def panneau(target, source, env):
+    texte = open(str(source[0]), "rb").read()
+    with open(str(target[0]), "w", encoding="utf-8", newline="\n") as f:
+        f.write("#pragma once\n\nstatic const unsigned char foxcyan_panneau[] = {")
+        f.write(",".join(str(o) for o in texte))
+        f.write(",0};\n")
+
+
+if env.editor_build:
+    env_foxcyan.CommandNoCache("editor/panneau.gen.h", "editor/panneau.gd", env_foxcyan.Run(panneau))
+    env_foxcyan.add_source_files(env.modules_sources, "editor/*.cpp")
+
+env_foxcyan.add_source_files(env.modules_sources, "*.cpp")

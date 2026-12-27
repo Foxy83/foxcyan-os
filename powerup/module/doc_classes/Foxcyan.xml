@@ -1,0 +1,41 @@
+<?xml version="1.0" encoding="UTF-8" ?>
+<class name="Foxcyan" inherits="Object" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" xsi:noNamespaceSchemaLocation="../../../doc/class.xsd">
+	<brief_description>
+		Relie ton jeu à PowerUp : classement et succès.
+	</brief_description>
+	<description>
+		Quand ton jeu est joué sur PowerUp, [Foxcyan] envoie les scores au classement de sa page et débloque des succès sur le profil du joueur. Partout ailleurs, ces méthodes ne font rien : tu peux les laisser dans toutes les versions.
+		[codeblock]
+		func fin_de_partie(points):
+		    Foxcyan.submit_score(points)
+		    if points &gt;= 1000:
+		        Foxcyan.unlock_trophy("mille", "Mille points !")
+		[/codeblock]
+		Les fichiers écrits dans [code]user://[/code] sont gardés tout seuls : sur le compte du joueur s'il est connecté, sinon sur son appareil (1 Mo au maximum).
+	</description>
+	<tutorials>
+	</tutorials>
+	<methods>
+		<method name="is_on_powerup" qualifiers="const">
+			<return type="bool" />
+			<description>
+				Rend [code]true[/code] si le jeu est affiché dans une page, comme sur PowerUp.
+			</description>
+		</method>
+		<method name="submit_score">
+			<return type="void" />
+			<param index="0" name="score" type="int" />
+			<description>
+				Envoie un score au classement du jeu.
+			</description>
+		</method>
+		<method name="unlock_trophy">
+			<return type="void" />
+			<param index="0" name="id" type="String" />
+			<param index="1" name="title" type="String" />
+			<description>
+				Débloque un succès sur le profil du joueur. [param id] ne change jamais (lettres, chiffres, 24 au maximum), [param title] est le texte affiché. 50 succès au maximum par jeu.
+			</description>
+		</method>
+	</methods>
+</class>

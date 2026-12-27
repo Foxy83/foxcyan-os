@@ -57,3 +57,92 @@ m = S / 'misc/dist/html/manifest.json'; m.write_text(re.sub(r'Godot(?: Engine)?(
 for f in S.glob('misc/dist/linux/*'):
     if f.suffix in ('.desktop', '.xml'): f.write_text(neuf(f.read_text('utf8')), 'utf8')
 print('habillé')
+# ---- partie Foxcyan : panneau de l'éditeur, scores et succès, sauvegardes gardées par PowerUp
+if (Path(__file__).parent / 'module').is_dir():
+    shutil.rmtree(S / 'modules/foxcyan', ignore_errors=True); shutil.copytree(Path(__file__).parent / 'module', S / 'modules/foxcyan')
+    ed('editor/project_manager/project_manager.cpp',
+       ('#include "editor/asset_library', '#include "modules/foxcyan/editor/foxcyan_editor.h"\n#include "editor/asset_library'),
+       ('\t\tquick_settings_button = memnew(Button);', '\t\tButton *foxcyan_btn = memnew(Button);\n\t\tfoxcyan_btn->set_flat(true);\n\t\tfoxcyan_btn->set_text("MyDrive");\n\t\tfoxcyan_btn->connect(SceneStringName(pressed), callable_mp(this, &ProjectManager::_foxcyan));\n\t\tright_hbox->add_child(foxcyan_btn);\n\n\t\tquick_settings_button = memnew(Button);'),
+       ('void ProjectManager::_show_quick_settings() {', 'void ProjectManager::_foxcyan() {\n\tif (!foxcyan_panneau) {\n\t\tfoxcyan_panneau = FoxcyanEditor::cree_panneau(true);\n\t\tERR_FAIL_NULL(foxcyan_panneau);\n\t\tadd_child(foxcyan_panneau);\n\t}\n\tfoxcyan_panneau->call("ouvre");\n}\n\nvoid ProjectManager::_show_quick_settings() {'))
+    ed('editor/project_manager/project_manager.h', ('\tvoid _show_quick_settings();', '\tvoid _show_quick_settings();\n\tWindow *foxcyan_panneau = nullptr;\n\tvoid _foxcyan();'))
+    ed('platform/web/js/libs/library_godot_os.js',
+       ("\t\t_mount_points: [],\n", "\t\t_mount_points: [],\n\t\t_powerup: false,\n"),
+       ("""						GodotFS._mount_points = [];
+						GodotFS._idbfs = false;
+						GodotRuntime.print(`IndexedDB not available: ${err.message}`);
+""", """						if (window.parent !== window) {
+							// Jeu joué sur PowerUp : la page garde les fichiers de user:// à la place du navigateur.
+							GodotFS.powerup_charge().then(resolve);
+							return;
+						}
+						GodotFS._mount_points = [];
+						GodotFS._idbfs = false;
+						GodotRuntime.print(`IndexedDB not available: ${err.message}`);
+"""),
+       ("		// Deinit godot file system, making sure", """		powerup_charge: function () {
+			return new Promise(function (resolve) {
+				let attente = 0;
+				const recu = function (ev) {
+					if (ev.source !== window.parent || !ev.data || ev.data.pu !== 'charge') {
+						return;
+					}
+					window.removeEventListener('message', recu);
+					clearTimeout(attente);
+					GodotFS._powerup = true;
+					GodotFS._idbfs = true;
+					const f = (ev.data.data && ev.data.data.fichiers) || {};
+					Object.keys(f).forEach(function (p) {
+						if (GodotFS._mount_points.some((m) => p.startsWith(`${m}/`)) && !p.includes('/../')) {
+							GodotFS.copy_to_fs(p, Uint8Array.from(atob(f[p]), (c) => c.charCodeAt(0)));
+						}
+					});
+					resolve(null);
+				};
+				window.addEventListener('message', recu);
+				attente = setTimeout(function () {
+					window.removeEventListener('message', recu);
+					GodotFS._mount_points = [];
+					resolve(null);
+				}, 4000);
+				window.parent.postMessage({ 'pu': 'charge' }, '*');
+			});
+		},
+
+		powerup_range: function () {
+			const f = {};
+			let total = 0;
+			const lit = function (d) {
+				FS.readdir(d).forEach(function (n) {
+					if (n === '.' || n === '..') {
+						return;
+					}
+					const p = `${d}/${n}`;
+					if (FS.isDir(FS.stat(p).mode)) {
+						if (n !== 'logs' && n !== 'shader_cache') {
+							lit(p);
+						}
+						return;
+					}
+					const b = FS.readFile(p);
+					total += b.length;
+					if (total <= 1048576) {
+						let s = '';
+						for (let i = 0; i < b.length; i += 8192) {
+							s += String.fromCharCode.apply(null, b.subarray(i, i + 8192));
+						}
+						f[p] = btoa(s);
+					}
+				});
+			};
+			GodotFS._mount_points.forEach(lit);
+			if (total <= 1048576) {
+				window.parent.postMessage({ 'pu': 'range', 'data': { 'fichiers': f } }, '*');
+			} else {
+				GodotRuntime.error('PowerUp: user:// dépasse 1 Mo, la sauvegarde n’est pas gardée.');
+			}
+			return Promise.resolve(null);
+		},
+
+		// Deinit godot file system, making sure"""),
+       ("		sync: function () {\n", "		sync: function () {\n			if (GodotFS._powerup) {\n				return GodotFS.powerup_range();\n			}\n"))
+    print('partie Foxcyan')
