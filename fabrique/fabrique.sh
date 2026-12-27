@@ -45,6 +45,7 @@ sed -i -E \
 info=/usr/share/ublue-os/image-info.json
 jq --arg n "$EDITION" --arg v "${REGISTRE##*/}" --arg r "ostree-image-signed:docker://${REGISTRE}/${EDITION}" '."image-name"=$n | ."image-vendor"=$v | ."image-ref"=$r' "$info" > /tmp/info.json
 cat /tmp/info.json > "$info"
+date -u +%s > /usr/share/foxcyanos/fabrication
 printf 'REGISTRE=%s\nVERSION=%s\nEDITION=%s\n' "$REGISTRE" "$VERSION" "$EDITION" > /usr/share/foxcyanos/edition
 cat > /etc/xdg/kcm-about-distrorc <<FIN
 [General]
@@ -129,7 +130,7 @@ for f in /usr/libexec/foxcyanos/remote /usr/bin/foxcyanos-remote /usr/share/foxc
 desktop-file-validate /usr/share/applications/fr.foxcyan.remote.desktop
 systemctl --global enable foxcyanos-remote.service
 systemctl enable foxcyanos-maj.timer
-systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
+systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-fuseau.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
 command -v mokutil grub2-editenv grub2-script-check konsole; 
 # la clé proposée à la carte mère doit être celle qui signe vraiment ce noyau
 curl -fsSL --retry 5 --retry-all-errors https://github.com/ublue-os/akmods/raw/main/certs/public_key.der -o /usr/share/foxcyanos/secureboot.der; chmod 0644 /usr/share/foxcyanos/secureboot.der

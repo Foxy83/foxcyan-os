@@ -1,0 +1,6 @@
+#!/bin/sh
+# Une seule fois : un PC installé en français et resté à l'heure de New York, celle de la base, passe à l'heure de Paris.
+mkdir -p /var/lib/foxcyanos; : > /var/lib/foxcyanos/fuseau
+case "$(readlink /etc/localtime)" in ""|*America/New_York) ;; *) exit 0 ;; esac
+grep -q '^LANG="\?fr_FR' /etc/locale.conf && grep -qs 'LayoutList=fr' /etc/xdg/kxkbrc || exit 0
+exec timedatectl set-timezone Europe/Paris

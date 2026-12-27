@@ -1,0 +1,12 @@
+[Unit]
+Description=FoxcyanOS : heure de Paris
+ConditionPathExists=!/var/lib/foxcyanos/fuseau
+After=foxcyanos-clavier.service
+Before=display-manager.service
+
+[Service]
+Type=oneshot
+ExecStart=/usr/libexec/foxcyanos/fuseau
+
+[Install]
+WantedBy=multi-user.target graphical.target
