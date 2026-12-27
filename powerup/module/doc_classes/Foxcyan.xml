@@ -4,7 +4,7 @@
 		Relie ton jeu à PowerUp : classement et succès.
 	</brief_description>
 	<description>
-		Quand ton jeu est joué sur PowerUp, [Foxcyan] envoie les scores au classement de sa page et débloque des succès sur le profil du joueur. Partout ailleurs, ces méthodes ne font rien : tu peux les laisser dans toutes les versions.
+		Quand ton jeu est joué sur PowerUp ou lancé depuis Arcade, [Foxcyan] envoie les scores au classement de sa page et débloque des succès sur le profil du joueur. Partout ailleurs, ces méthodes ne font rien : tu peux les laisser dans toutes les versions.
 		[codeblock]
 		func fin_de_partie(points):
 		    Foxcyan.submit_score(points)
@@ -19,7 +19,7 @@
 		<method name="is_on_powerup" qualifiers="const">
 			<return type="bool" />
 			<description>
-				Rend [code]true[/code] si le jeu est affiché dans une page, comme sur PowerUp.
+				Rend [code]true[/code] si le jeu est joué sur PowerUp ou lancé depuis Arcade.
 			</description>
 		</method>
 		<method name="submit_score">
