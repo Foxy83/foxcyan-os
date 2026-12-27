@@ -23,7 +23,11 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: true
     hideOnWindowDeactivate: true
-    onExpandedChanged: () => { if (!root.expanded) histoire.lastRead = undefined }
+    onExpandedChanged: () => {
+        if (!root.expanded) { histoire.lastRead = undefined; return }
+        // vues dans le centre : elles ne reviennent pas à l'écran en le fermant, et leurs boutons restent utilisables
+        for (let i = surgies.count - 1; i >= 0; --i) { const x = surgies.index(i, 0); if (surgies.data(x, NM.Notifications.TypeRole) !== NM.Notifications.JobType) surgies.setData(x, true, NM.Notifications.DismissedRole) }
+    }
 
     NM.Settings { id: reglages; onNotificationsInhibitedUntilChanged: root.regarde(); onNotificationsInhibitedByApplicationChanged: root.regarde(); onFullscreenFocusedChanged: root.regarde(); onScreensMirroredChanged: root.regarde() }
     function regarde() {
@@ -65,7 +69,7 @@ PlasmoidItem {
         urgencies: NM.Notifications.CriticalUrgency | NM.Notifications.NormalUrgency | (reglages.lowPriorityHistory ? NM.Notifications.LowUrgency : 0)
     }
     // une fenêtre à part : déclarée dans la barre, elle attendrait que celle-ci « s'ouvre » pour s'afficher
-    Component { id: surgitType; Surgit { modele: surgies; reglages: root.choix; onLien: u => Qt.openUrlExternally(u) } }
+    Component { id: surgitType; Surgit { modele: surgies; reglages: root.choix; cache: root.expanded; onLien: u => Qt.openUrlExternally(u) } }
     property var surgit: null
     function place() { if (principal && !surgit) surgit = surgitType.createObject(null); else if (!principal && surgit) { surgit.destroy(); surgit = null } }
     onPrincipalChanged: place()

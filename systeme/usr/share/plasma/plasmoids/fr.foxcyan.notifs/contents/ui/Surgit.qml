@@ -11,6 +11,8 @@ Window {
     property var reglages
     property var ecranVoulu
     signal lien(string url)
+    property bool cache: false // centre ouvert : tout y est déjà
+    property bool ecrit: false // une réponse est en train d'être tapée
     readonly property bool anime: Kirigami.Units.longDuration > 1
     color: "transparent"
     transientParent: null
@@ -22,12 +24,12 @@ Window {
     onVoulueChanged: if (voulue > hauteur) { rentre.stop(); hauteur = voulue } else rentre.restart()
     Timer { id: rentre; interval: 420; onTriggered: f.hauteur = f.voulue }
     // le compte du modèle : celui de la liste n'est à jour qu'une fois la fenêtre affichée
-    visible: (modele ? modele.count : 0) > 0 || rentre.running
+    visible: !cache && ((modele ? modele.count : 0) > 0 || rentre.running)
     LayerShell.Window.scope: "notification"
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorRight
     LayerShell.Window.exclusionZone: 0
-    LayerShell.Window.keyboardInteractivity: LayerShell.Window.KeyboardInteractivityOnDemand
+    LayerShell.Window.keyboardInteractivity: ecrit ? LayerShell.Window.KeyboardInteractivityOnDemand : LayerShell.Window.KeyboardInteractivityNone
 
     ListView {
         id: liste
@@ -56,6 +58,8 @@ Window {
             onArrete: f.modele.killJob(f.modele.index(index, 0))
             onLien: u => f.lien(u)
             onSurvoleChanged: if (survole) model.read = true
+            onRepondChanged: f.ecrit = repond
+            Component.onDestruction: if (repond) f.ecrit = false
             function fin() { return model.resident ? NM.Notifications.None : NM.Notifications.Close }
             function expire() { if (model.resident || ((model.hasDefaultAction || (model.actionNames || []).length || model.hasReplyAction) && !model.transient)) model.expired = true; else f.modele.expire(f.modele.index(index, 0)) }
             Component.onCompleted: { f.modele.stopTimeout(f.modele.index(index, 0)); f.modele.playSoundHint(f.modele.index(index, 0)) }

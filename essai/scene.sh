@@ -5,6 +5,7 @@ F() { U systemd-run --user --quiet --collect "$@" > /dev/ttyS0 2>&1; }
 P() { echo "ESSAI-PHOTO $1" > /dev/ttyS0; sleep 3; }
 G() { echo "ESSAI-GESTE $1" > /dev/ttyS0; sleep "${2:-1.5}"; }
 until pgrep -x plasmashell >/dev/null; do sleep 2; done; sleep 40
+systemctl start foxcyanos-maj.service; systemctl status foxcyanos-maj.service --no-pager -n 6 > /dev/ttyS0 2>&1; sleep 34; P 00-annonce; sleep 9
 U busctl --user call org.kde.plasmashell /PlasmaShell org.kde.PlasmaShell evaluateScript s 'print("theme " + theme + " "); for (const p of panels()) print(p.height + " " + p.widgets().map(w => w.type).join(" ") + " ")' > /dev/ttyS0 2>&1
 U kwriteconfig6 --file kscreenlockerrc --group Daemon --key Autolock false
 G c,800,300; G k,esc; P 01-bureau
@@ -19,6 +20,8 @@ F notify-send -a MyMusic -u critical -i dialog-warning "Batterie faible" "Il res
 sleep 9; P 09-apres
 G c,1556,876 2; P 10-centre; G c,1535,273 2; P 11-silence
 G k,esc; F foxcyanos-maj; sleep 9; P 12-maj; G k,alt+f4; G c,1400,120; G k,meta_l+e; sleep 8; P 13-win-e; U gdbus call --session --dest org.freedesktop.FileManager1 --object-path /org/freedesktop/FileManager1 --method org.freedesktop.FileManager1.ShowItems "['file:///usr/share/foxcyanos/edition']" "" > /dev/ttyS0 2>&1; sleep 5; P 14-montre; cat /run/foxcyanos/maj.json > /dev/ttyS0; systemctl list-timers --all --no-pager > /dev/ttyS0; systemctl --failed --no-pager > /dev/ttyS0
-grep -rn "Meta+E" /etc/xdg/kglobalshortcutsrc /usr/share/kglobalaccel /home/foxy/.config/kglobalshortcutsrc /usr/share/kde-settings/kde-profile/default/xdg/kglobalshortcutsrc /usr/share/applications 2>&1 | cut -c1-200 | tr '\n' '~' > /dev/ttyS0; ls -la /usr/share/kglobalaccel > /dev/ttyS0; U busctl --user tree org.kde.kglobalaccel --list | grep -i "foxcyan\|konsole" > /dev/ttyS0; U busctl --user call org.kde.kglobalaccel /component/fr_foxcyan_fichiers_desktop org.kde.kglobalaccel.Component allShortcutInfos > /dev/ttyS0 2>&1; U busctl --user call org.kde.kglobalaccel /component/fr_foxcyan_fichiers_desktop org.kde.kglobalaccel.Component invokeShortcut s _launch > /dev/ttyS0 2>&1; sleep 5; P 15-raccourci; journalctl -b _UID=1000 --no-pager -o short | grep -i "kglobal\|kwin_way" | tail -12 | cut -c1-230 > /dev/ttyS0
-echo "=== JOURNAL" > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep "FXN" | head -30 > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o short | grep -i "notif\|run-" | tail -40 | cut -c1-250 > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep -i "fr.foxcyan\|\.qml\|plasmashell.*rror" | sort | uniq -c | head -70 > /dev/ttyS0; coredumpctl list --no-pager 2>&1 | tail -5 > /dev/ttyS0
+sleep 1; F pkexec /usr/libexec/foxcyanos/maj installe; sleep 6; F foxcyanos-maj; sleep 7; P 15-avance; G c,1280,876 2; P 16-icone; G k,esc
+for k in $(seq 60); do sleep 5; grep -q '"avance": null' /run/foxcyanos/maj.json && break; done; sleep 4; P 17-prete; sed 's/"points": \[[^]]*\]//g' /run/foxcyanos/maj.json > /dev/ttyS0; echo > /dev/ttyS0
+U pkexec /usr/libexec/foxcyanos/maj gele 7 2>&1 | cut -c1-200 > /dev/ttyS0; sleep 3; P 18-gel
+echo "=== JOURNAL" > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep "foxcyan.*qml" | sort -u | head -30 > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o short | grep -i "notif\|run-" | tail -40 | cut -c1-250 > /dev/ttyS0; journalctl -b _UID=1000 --no-pager -o cat | grep -i "fr.foxcyan\|\.qml\|plasmashell.*rror" | sort | uniq -c | head -70 > /dev/ttyS0; coredumpctl list --no-pager 2>&1 | tail -5 > /dev/ttyS0
 echo "ESSAI-FINI" > /dev/ttyS0
