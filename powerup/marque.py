@@ -146,3 +146,4 @@ if (Path(__file__).parent / 'module').is_dir():
 		// Deinit godot file system, making sure"""),
        ("		sync: function () {\n", "		sync: function () {\n			if (GodotFS._powerup) {\n				return GodotFS.powerup_range();\n			}\n"))
     print('partie Foxcyan')
+    ed('editor/export/export_template_manager.cpp', ('vformat("https://godotengine.org/mirrorlist/%s.json", GODOT_VERSION_FULL_CONFIG)', 'vformat("https://powerup.foxcyan.fr/studio.php?a=miroirs&v=%s", GODOT_VERSION_FULL_CONFIG)'))
