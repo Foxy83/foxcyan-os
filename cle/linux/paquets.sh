@@ -12,7 +12,7 @@ Version: $V
 Architecture: all
 Maintainer: Foxcyan <contact@foxcyan.fr>
 Installed-Size: $P
-Depends: python3 (>= 3.9), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, udisks2
+Depends: python3 (>= 3.9), python3-gi, python3-gi-cairo, gir1.2-gtk-4.0, udisks2, ca-certificates
 Section: admin
 Priority: optional
 Homepage: https://os.foxcyan.fr/foxcyanos
@@ -32,8 +32,9 @@ BuildArch: noarch
 AutoReqProv: no
 Requires: python3 >= 3.9
 Requires: python3-gobject
-Requires: (python3-cairo or python3-gobject-cairo)
-Requires: (gtk4 or typelib-1_0-Gtk-4_0)
+Requires: (python3-gobject-cairo if openSUSE-release else python3-cairo)
+Requires: (typelib-1_0-Gtk-4_0 if openSUSE-release else gtk4)
+Requires: (python3-gobject-Gdk if openSUSE-release)
 Requires: udisks2
 %description
 Télécharge FoxcyanOS, vérifie son empreinte, l'écrit sur une clé USB et la relit.
