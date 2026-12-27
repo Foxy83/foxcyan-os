@@ -3,7 +3,7 @@
 #include "core/object/class_db.h"
 #include "core/object/object.h"
 
-/** Ce qu'un jeu peut demander à PowerUp : classement et succès. Sans effet hors de PowerUp. */
+/** Ce qu'un jeu peut demander à PowerUp : classement et succès. Sans effet hors de PowerUp et d’Arcade. */
 class Foxcyan : public Object {
 	GDCLASS(Foxcyan, Object);
 	static Foxcyan *singleton;
