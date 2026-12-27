@@ -10,7 +10,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
           git clone -q --depth 1 -b moteur-windows-editeur https://github.com/Foxy83/foxcyan-os.git ed; cd ed; cat *.zip.* > e.zip; 7z x -y e.zip >/dev/null; ls -la; cd ..
-          curl -sL -o m.7z https://github.com/pal1000/mesa-dist-win/releases/download/25.2.3/mesa3d-25.2.3-release-msvc.7z || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; cp g/x64/{opengl32,libgallium_wgl}.dll ed/ || true; cp g/x64/{opengl32,libgallium_wgl}.dll . || true
+          U=$(curl -s https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z'); echo $U; curl -sL -o m.7z "$U" || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; cp g/x64/{opengl32,libgallium_wgl}.dll ed/ || true; cp g/x64/{opengl32,libgallium_wgl}.dll . || true
       - shell: pwsh
         env: { GALLIUM_DRIVER: llvmpipe }
         run: |
