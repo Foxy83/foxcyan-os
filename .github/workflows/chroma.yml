@@ -1,0 +1,15 @@
+name: Chroma
+on: { push: { branches: [chroma] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 15
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          gcc -shared -o RzChromaSDK64.dll faux.c && cp RzChromaSDK64.dll /c/Windows/System32/
+          cd o && go build -o ../t.exe . && cd ..
+          for e in statique vague; do rm -f /c/chroma.txt
+          (echo '{"i":1,"c":"chroma","k":"met","on":true,"effet":"'$e'","couleur":"#00ffff","vitesse":1,"lum":1,"l":["essai"]}'; sleep 5; echo '{"i":2,"c":"chroma","k":"etat"}'; sleep 1; echo '{"i":3,"c":"chroma","k":"met","on":false,"l":["essai"]}'; sleep 1) | ./t.exe; echo "== $e"; head -9 /c/chroma.txt; echo ...; wc -l /c/chroma.txt; tail -1 /c/chroma.txt; done
