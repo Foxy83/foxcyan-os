@@ -12,7 +12,7 @@ jobs:
           git clone -q --depth 1 -b moteur-windows-editeur https://github.com/Foxy83/foxcyan-os.git ed; cd ed; cat *.zip.* > e.zip; 7z x -y e.zip >/dev/null; ls -la; cd ..
           U=$(curl -s https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z'); echo $U; curl -sL -o m.7z "$U" || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; ls g/x64 | tr '\n' ' '
           curl -sL -o v.zip https://sdk.lunarg.com/sdk/download/latest/windows/vulkan-runtime-components.zip; ls -la v.zip; mkdir vk; 7z x -y -ovk v.zip >/dev/null; L=$(find vk -name vulkan-1.dll | grep -i x64 | head -1); echo "$L"; cp "$L" ed/; cp "$L" .; cat g/x64/lvp_icd*.json
-          mkdir /c/lvp; cp g/x64/* /c/lvp/ 2>/dev/null; VK_ICD_FILENAMES='C:\lvp\lvp_icd.x86_64.json' VK_DRIVER_FILES='C:\lvp\lvp_icd.x86_64.json' timeout 60 ./ed/*console.exe --verbose --rendering-driver vulkan --path neon --quit-after 60 2>&1 | head -40
+          mkdir /c/lvp; cp g/x64/* /c/lvp/ 2>/dev/null; MSYS_NO_PATHCONV=1 reg add 'HKLM\SOFTWARE\Khronos\Vulkan\Drivers' /v 'C:\lvp\lvp_icd.x86_64.json' /t REG_DWORD /d 0 /f; VK_ICD_FILENAMES='C:\lvp\lvp_icd.x86_64.json' VK_DRIVER_FILES='C:\lvp\lvp_icd.x86_64.json' timeout 60 ./ed/*console.exe --verbose --rendering-driver vulkan --path neon --quit-after 60 2>&1 | head -40 || true
       - shell: pwsh
         env: { GALLIUM_DRIVER: llvmpipe, VK_ICD_FILENAMES: 'C:\lvp\lvp_icd.x86_64.json', VK_DRIVER_FILES: 'C:\lvp\lvp_icd.x86_64.json' }
         run: |
