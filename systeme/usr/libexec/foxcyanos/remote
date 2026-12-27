@@ -201,7 +201,13 @@ class Lien:
         elif t == "k" and d["c"] in T:
             if d["e"] != 2: self.garde(("k", T[d["c"]]), d["e"]); P.touche(T[d["c"]], 1 if d["e"] else 0) # la répétition est faite par le bureau
         elif t == "txt":
-            for c in str(d["v"])[:500]: k = 0xff0d if c == "\n" else 0xff09 if c == "\t" else ord(c) if ord(c) < 256 else 0x1000000 | ord(c); P.signe(k, 1); P.signe(k, 0)
+            v = str(d["v"])[:500]
+            if any(ord(c) > 126 for c in v): # accents et emojis : le clavier du PC ne les a pas toujours, on les colle
+                try: subprocess.run(["wl-copy"], input=v, text=True, timeout=2, stdout=subprocess.DEVNULL, stderr=subprocess.DEVNULL)
+                except (OSError, subprocess.SubprocessError): return
+                for k, e in ((29, 1), (47, 1), (47, 0), (29, 0)): P.touche(k, e)
+                return
+            for c in v: k = 0xff0d if c == "\n" else 0xff09 if c == "\t" else ord(c) if ord(c) < 256 else 0x1000000 | ord(c); P.signe(k, 1); P.signe(k, 0)
         elif t == "colle": loin(lambda v=str(d["v"])[:200000]: subprocess.run(["wl-copy"], input=v, text=True, timeout=5), lambda r: None)
         elif t == "copie": loin(lambda: subprocess.run(["wl-paste", "-n", "-t", "text"], capture_output=True, text=True, timeout=5).stdout[:200000], lambda r: self.envoie({"t": "copie", "v": r if isinstance(r, str) else ""}))
         elif t == "q" and d["v"] in TAILLE:
