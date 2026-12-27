@@ -1,0 +1,22 @@
+name: PowerUp Studio sous Windows
+on: { push: { branches: [moteur-essai] } }
+permissions: { contents: read }
+jobs:
+  essai:
+    runs-on: windows-latest
+    timeout-minutes: 20
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          git clone -q --depth 1 -b moteur-windows-editeur https://github.com/Foxy83/foxcyan-os.git ed; cd ed; cat *.zip.* > e.zip; 7z x -y e.zip >/dev/null; ls -la; cd ..
+          curl -sL -o m.7z https://github.com/pal1000/mesa-dist-win/releases/download/25.2.3/mesa3d-25.2.3-release-msvc.7z || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; cp g/x64/{opengl32,libgallium_wgl}.dll ed/ || true; cp g/x64/{opengl32,libgallium_wgl}.dll . || true
+      - shell: pwsh
+        env: { GALLIUM_DRIVER: llvmpipe }
+        run: |
+          Add-Type -AssemblyName System.Windows.Forms,System.Drawing
+          function Photo($n) { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\$n.jpg",[System.Drawing.Imaging.ImageFormat]::Jpeg); Write-Output "=PHOTO= $n.jpg"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.jpg")) -split '(.{3000})' | ?{$_}; Write-Output "=FIN=" }
+          $e=(Get-ChildItem ed\*editor*.exe | ?{$_.Name -notmatch 'console'})[0].FullName
+          $p=Start-Process $e '--rendering-driver opengl3 --project-manager' -PassThru; Start-Sleep 30; Photo we1; $p | Stop-Process -Force
+          $p=Start-Process $e '--rendering-driver opengl3 --path neon -e' -PassThru; Start-Sleep 60; Photo we2; $p | Stop-Process -Force
+          $p=Start-Process .\jeu.exe '--rendering-driver opengl3' -PassThru; Start-Sleep 15; Photo we3; $p | Stop-Process -Force

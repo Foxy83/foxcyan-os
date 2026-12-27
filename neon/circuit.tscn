@@ -1,0 +1,413 @@
+[gd_scene format=3]
+
+[sub_resource type="Environment" id="env"]
+background_mode = 1
+background_color = Color(0.005, 0.03, 0.045, 1)
+ambient_light_source = 2
+ambient_light_color = Color(0.1, 0.4, 0.5, 1)
+ambient_light_energy = 1.6
+glow_enabled = true
+glow_intensity = 0.9
+glow_bloom = 0.05
+
+[sub_resource type="StandardMaterial3D" id="sol"]
+albedo_color = Color(0.01, 0.06, 0.08, 1)
+metallic = 0.6
+roughness = 0.35
+
+[sub_resource type="StandardMaterial3D" id="cyan"]
+albedo_color = Color(0, 0.9, 1, 1)
+emission_enabled = true
+emission = Color(0, 0.9, 1, 1)
+emission_energy_multiplier = 1.1
+
+[sub_resource type="StandardMaterial3D" id="bleu"]
+albedo_color = Color(0.02, 0.18, 0.24, 1)
+metallic = 0.5
+roughness = 0.3
+
+[sub_resource type="BoxMesh" id="plan"]
+material = SubResource("sol")
+size = Vector3(40, 0.2, 40)
+
+[sub_resource type="BoxMesh" id="ligne"]
+material = SubResource("cyan")
+size = Vector3(40, 0.02, 0.03)
+
+[sub_resource type="BoxMesh" id="tour"]
+material = SubResource("bleu")
+size = Vector3(1, 1, 1)
+
+[sub_resource type="BoxMesh" id="bord"]
+material = SubResource("cyan")
+size = Vector3(1.04, 0.05, 1.04)
+
+[sub_resource type="TorusMesh" id="anneau"]
+material = SubResource("cyan")
+inner_radius = 1.56
+outer_radius = 1.63
+rings = 48
+
+[sub_resource type="SphereMesh" id="boule"]
+material = SubResource("cyan")
+radius = 0.45
+height = 0.9
+
+[sub_resource type="PrismMesh" id="nez"]
+material = SubResource("bleu")
+size = Vector3(1.1, 1.8, 0.35)
+
+[node name="Circuit" type="Node3D"]
+[node name="Ambiance" type="WorldEnvironment" parent="."]
+environment = SubResource("env")
+[node name="Soleil" type="DirectionalLight3D" parent="."]
+transform = Transform3D(0.8, 0.3, -0.5, 0, 0.86, 0.5, 0.6, -0.4, 0.7, 0, 8, 0)
+light_color = Color(0.6, 0.95, 1, 1)
+light_energy = 0.8
+[node name="Sol" type="Node3D" parent="."]
+[node name="Dalle" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,-0.1,0)
+mesh = SubResource("plan")
+[node name="LigneX1" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,-10)
+mesh = SubResource("ligne")
+[node name="LigneZ1" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,-10,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX3" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,-8)
+mesh = SubResource("ligne")
+[node name="LigneZ3" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,-8,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX5" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,-6)
+mesh = SubResource("ligne")
+[node name="LigneZ5" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,-6,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX7" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,-4)
+mesh = SubResource("ligne")
+[node name="LigneZ7" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,-4,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX9" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,-2)
+mesh = SubResource("ligne")
+[node name="LigneZ9" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,-2,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX11" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneZ11" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,0,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX13" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,2)
+mesh = SubResource("ligne")
+[node name="LigneZ13" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,2,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX15" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,4)
+mesh = SubResource("ligne")
+[node name="LigneZ15" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,4,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX17" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,6)
+mesh = SubResource("ligne")
+[node name="LigneZ17" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,6,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX19" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,8)
+mesh = SubResource("ligne")
+[node name="LigneZ19" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,8,0.01,0)
+mesh = SubResource("ligne")
+[node name="LigneX21" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,0,0.01,10)
+mesh = SubResource("ligne")
+[node name="LigneZ21" type="MeshInstance3D" parent="Sol"]
+transform = Transform3D(0,0,1,0,1,0,-1,0,0,10,0.01,0)
+mesh = SubResource("ligne")
+[node name="Tours" type="Node3D" parent="."]
+[node name="Tour1" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.56,0,0,0,1,-9,1.28,-9)
+mesh = SubResource("tour")
+[node name="Toit1" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,2.56,-9)
+mesh = SubResource("bord")
+[node name="Tour2" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.82,0,0,0,1,-9,0.91,-7)
+mesh = SubResource("tour")
+[node name="Toit2" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,1.82,-7)
+mesh = SubResource("bord")
+[node name="Tour3" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.46,0,0,0,1,-9,1.73,-5)
+mesh = SubResource("tour")
+[node name="Toit3" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,3.46,-5)
+mesh = SubResource("bord")
+[node name="Tour4" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.11,0,0,0,1,-9,1.055,-3)
+mesh = SubResource("tour")
+[node name="Toit4" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,2.11,-3)
+mesh = SubResource("bord")
+[node name="Tour5" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.61,0,0,0,1,-9,0.805,-1)
+mesh = SubResource("tour")
+[node name="Toit5" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,1.61,-1)
+mesh = SubResource("bord")
+[node name="Tour6" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.49,0,0,0,1,-9,1.745,1)
+mesh = SubResource("tour")
+[node name="Toit6" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,3.49,1)
+mesh = SubResource("bord")
+[node name="Tour7" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,6.38,0,0,0,1,-9,3.19,3)
+mesh = SubResource("tour")
+[node name="Toit7" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-9,6.38,3)
+mesh = SubResource("bord")
+[node name="Tour8" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,5.06,0,0,0,1,-7,2.53,-9)
+mesh = SubResource("tour")
+[node name="Toit8" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,5.06,-9)
+mesh = SubResource("bord")
+[node name="Tour9" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.89,0,0,0,1,-7,2.445,-7)
+mesh = SubResource("tour")
+[node name="Toit9" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,4.89,-7)
+mesh = SubResource("bord")
+[node name="Tour10" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.2,0,0,0,1,-7,1.1,-5)
+mesh = SubResource("tour")
+[node name="Toit10" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,2.2,-5)
+mesh = SubResource("bord")
+[node name="Tour11" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.76,0,0,0,1,-7,1.88,-3)
+mesh = SubResource("tour")
+[node name="Toit11" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,3.76,-3)
+mesh = SubResource("bord")
+[node name="Tour12" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.47,0,0,0,1,-7,1.235,-1)
+mesh = SubResource("tour")
+[node name="Toit12" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,2.47,-1)
+mesh = SubResource("bord")
+[node name="Tour13" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.95,0,0,0,1,-7,0.975,1)
+mesh = SubResource("tour")
+[node name="Toit13" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,1.95,1)
+mesh = SubResource("bord")
+[node name="Tour14" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.63,0,0,0,1,-7,0.815,3)
+mesh = SubResource("tour")
+[node name="Toit14" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-7,1.63,3)
+mesh = SubResource("bord")
+[node name="Tour15" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.88,0,0,0,1,-5,0.94,-9)
+mesh = SubResource("tour")
+[node name="Toit15" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,1.88,-9)
+mesh = SubResource("bord")
+[node name="Tour16" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.95,0,0,0,1,-5,2.475,-7)
+mesh = SubResource("tour")
+[node name="Toit16" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,4.95,-7)
+mesh = SubResource("bord")
+[node name="Tour17" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.53,0,0,0,1,-5,2.265,-5)
+mesh = SubResource("tour")
+[node name="Toit17" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,4.53,-5)
+mesh = SubResource("bord")
+[node name="Tour18" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.43,0,0,0,1,-5,2.215,-3)
+mesh = SubResource("tour")
+[node name="Toit18" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,4.43,-3)
+mesh = SubResource("bord")
+[node name="Tour19" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.4,0,0,0,1,-5,2.2,-1)
+mesh = SubResource("tour")
+[node name="Toit19" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,4.4,-1)
+mesh = SubResource("bord")
+[node name="Tour20" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.79,0,0,0,1,-5,0.895,1)
+mesh = SubResource("tour")
+[node name="Toit20" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,1.79,1)
+mesh = SubResource("bord")
+[node name="Tour21" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.29,0,0,0,1,-5,1.145,3)
+mesh = SubResource("tour")
+[node name="Toit21" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,-5,2.29,3)
+mesh = SubResource("bord")
+[node name="Tour22" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.66,0,0,0,1,5,1.83,-9)
+mesh = SubResource("tour")
+[node name="Toit22" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,3.66,-9)
+mesh = SubResource("bord")
+[node name="Tour23" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.11,0,0,0,1,5,2.055,-7)
+mesh = SubResource("tour")
+[node name="Toit23" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,4.11,-7)
+mesh = SubResource("bord")
+[node name="Tour24" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.64,0,0,0,1,5,2.32,-5)
+mesh = SubResource("tour")
+[node name="Toit24" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,4.64,-5)
+mesh = SubResource("bord")
+[node name="Tour25" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.75,0,0,0,1,5,2.375,-3)
+mesh = SubResource("tour")
+[node name="Toit25" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,4.75,-3)
+mesh = SubResource("bord")
+[node name="Tour26" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.33,0,0,0,1,5,0.665,-1)
+mesh = SubResource("tour")
+[node name="Toit26" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,1.33,-1)
+mesh = SubResource("bord")
+[node name="Tour27" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.57,0,0,0,1,5,1.785,1)
+mesh = SubResource("tour")
+[node name="Toit27" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,3.57,1)
+mesh = SubResource("bord")
+[node name="Tour28" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.85,0,0,0,1,5,1.925,3)
+mesh = SubResource("tour")
+[node name="Toit28" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,5,3.85,3)
+mesh = SubResource("bord")
+[node name="Tour29" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.6,0,0,0,1,7,1.8,-9)
+mesh = SubResource("tour")
+[node name="Toit29" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,3.6,-9)
+mesh = SubResource("bord")
+[node name="Tour30" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.98,0,0,0,1,7,0.99,-7)
+mesh = SubResource("tour")
+[node name="Toit30" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,1.98,-7)
+mesh = SubResource("bord")
+[node name="Tour31" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.44,0,0,0,1,7,1.72,-5)
+mesh = SubResource("tour")
+[node name="Toit31" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,3.44,-5)
+mesh = SubResource("bord")
+[node name="Tour32" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1.54,0,0,0,1,7,0.77,-3)
+mesh = SubResource("tour")
+[node name="Toit32" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,1.54,-3)
+mesh = SubResource("bord")
+[node name="Tour33" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,5.73,0,0,0,1,7,2.865,-1)
+mesh = SubResource("tour")
+[node name="Toit33" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,5.73,-1)
+mesh = SubResource("bord")
+[node name="Tour34" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,5.38,0,0,0,1,7,2.69,1)
+mesh = SubResource("tour")
+[node name="Toit34" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,5.38,1)
+mesh = SubResource("bord")
+[node name="Tour35" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.81,0,0,0,1,7,1.905,3)
+mesh = SubResource("tour")
+[node name="Toit35" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,7,3.81,3)
+mesh = SubResource("bord")
+[node name="Tour36" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,2.92,0,0,0,1,9,1.46,-9)
+mesh = SubResource("tour")
+[node name="Toit36" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,2.92,-9)
+mesh = SubResource("bord")
+[node name="Tour37" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,6.33,0,0,0,1,9,3.165,-7)
+mesh = SubResource("tour")
+[node name="Toit37" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,6.33,-7)
+mesh = SubResource("bord")
+[node name="Tour38" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.44,0,0,0,1,9,2.22,-5)
+mesh = SubResource("tour")
+[node name="Toit38" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,4.44,-5)
+mesh = SubResource("bord")
+[node name="Tour39" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,6.18,0,0,0,1,9,3.09,-3)
+mesh = SubResource("tour")
+[node name="Toit39" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,6.18,-3)
+mesh = SubResource("bord")
+[node name="Tour40" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,5.99,0,0,0,1,9,2.995,-1)
+mesh = SubResource("tour")
+[node name="Toit40" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,5.99,-1)
+mesh = SubResource("bord")
+[node name="Tour41" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,4.09,0,0,0,1,9,2.045,1)
+mesh = SubResource("tour")
+[node name="Toit41" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,4.09,1)
+mesh = SubResource("bord")
+[node name="Tour42" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,3.56,0,0,0,1,9,1.78,3)
+mesh = SubResource("tour")
+[node name="Toit42" type="MeshInstance3D" parent="Tours"]
+transform = Transform3D(1,0,0,0,1,0,0,0,1,9,3.56,3)
+mesh = SubResource("bord")
+[node name="Anneaux" type="Node3D" parent="."]
+[node name="Anneau1" type="MeshInstance3D" parent="Anneaux"]
+transform = Transform3D(1,0,0,0,0,-1,0,1,0,0.0,1.9,2)
+mesh = SubResource("anneau")
+[node name="Anneau2" type="MeshInstance3D" parent="Anneaux"]
+transform = Transform3D(1,0,0,0,0,-1,0,1,0,0.93,1.9,-1)
+mesh = SubResource("anneau")
+[node name="Anneau3" type="MeshInstance3D" parent="Anneaux"]
+transform = Transform3D(1,0,0,0,0,-1,0,1,0,1.0,1.9,-4)
+mesh = SubResource("anneau")
+[node name="Anneau4" type="MeshInstance3D" parent="Anneaux"]
+transform = Transform3D(1,0,0,0,0,-1,0,1,0,0.16,1.9,-7)
+mesh = SubResource("anneau")
+[node name="Anneau5" type="MeshInstance3D" parent="Anneaux"]
+transform = Transform3D(1,0,0,0,0,-1,0,1,0,-0.83,1.9,-10)
+mesh = SubResource("anneau")
+[node name="Vaisseau" type="MeshInstance3D" parent="."]
+transform = Transform3D(1,0,0,0,0.17,0.98,0,-0.98,0.17,0,1.1,5)
+mesh = SubResource("nez")
+[node name="Reacteur" type="MeshInstance3D" parent="Vaisseau"]
+transform = Transform3D(0.6,0,0,0,0.6,0,0,0,0.6,0,-1,0)
+mesh = SubResource("boule")
+[node name="Camera3D" type="Camera3D" parent="Vaisseau"]
+transform = Transform3D(1,0,0,0,0.05,-0.99,0,0.99,0.05,0,-5,2)
