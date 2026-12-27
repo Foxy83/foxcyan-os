@@ -4,16 +4,15 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
-	"regexp"
 )
 
-var propre = regexp.MustCompile(`[^a-z0-9.-]`)
+func auMenu(string, fiche, []byte, string) bool { return false }
 
-func fenetre(u, id string) {
+func secours(u, id string) {
 	for _, d := range []string{os.Getenv("ProgramFiles(x86)"), os.Getenv("ProgramFiles"), os.Getenv("LOCALAPPDATA")} {
 		p := filepath.Join(d, `Microsoft\Edge\Application\msedge.exe`)
 		if _, err := os.Stat(p); d != "" && err == nil {
-			prof := filepath.Join(os.Getenv("LOCALAPPDATA"), "MyBuild-applications", propre.ReplaceAllString(id, "_"))
+			prof := filepath.Join(os.Getenv("LOCALAPPDATA"), "MyBuild-applications", id)
 			if exec.Command(p, "--app="+u, "--user-data-dir="+prof, "--no-first-run", "--disable-features=Translate", "--no-default-browser-check", "--window-size=1200,800").Start() == nil {
 				return
 			}

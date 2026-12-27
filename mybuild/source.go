@@ -66,7 +66,37 @@ func lisLien(s string) (Depot, error) {
 }
 
 // prendsDepot télécharge le ZIP de la branche et le déballe dans un dossier neuf.
-func prendsDepot(ctx context.Context, d *Depot, vers string) error {
+func prendsDepot(ctx context.Context, d *Depot, sha *string, vers string) error {
+	if jeton() != "" { // avec le compte, les dépôts privés s'ouvrent aussi
+		var j struct{ Branche, Sha string }
+		n := d.Proprio + "/" + d.Nom
+		if err := mygit("depot", map[string]string{"depot": n}, &j); err != nil && jeton() != "" {
+			return err
+		} else if err == nil {
+			if d.Branche == "" {
+				if d.Branche = j.Branche; !reBranche.MatchString(d.Branche) {
+					return errors.New("Ce dépôt est vide.")
+				}
+			}
+			if d.Branche == j.Branche {
+				*sha = j.Sha
+			}
+			q, _ := json.Marshal(map[string]string{"depot": n, "branche": d.Branche})
+			r, err := demande(ctx, "POST", "archive", bytes.NewReader(q), 0)
+			if err != nil {
+				return err
+			}
+			defer r.Body.Close()
+			b, err := io.ReadAll(io.LimitReader(r.Body, maxZip+1))
+			if err != nil {
+				return errors.New("Le téléchargement s’est interrompu.")
+			}
+			if len(b) > maxZip {
+				return errors.New("Ce dépôt est trop gros, 600 Mo au plus.")
+			}
+			return deballe(bytes.NewReader(b), int64(len(b)), vers, true)
+		}
+	}
 	lit := func(u string, max int64) ([]byte, error) {
 		q, _ := http.NewRequestWithContext(ctx, "GET", u, nil)
 		q.Header.Set("User-Agent", "MyBuild/"+version)
@@ -76,7 +106,7 @@ func prendsDepot(ctx context.Context, d *Depot, vers string) error {
 		}
 		defer r.Body.Close()
 		if r.StatusCode == 404 || r.StatusCode == 403 {
-			return nil, errors.New("Ce dépôt n’existe pas ou il est privé. Pour un dépôt privé, télécharge son ZIP depuis MyGit et donne-le à MyBuild.")
+			return nil, errors.New("Ce dépôt n’existe pas ou il est privé. S’il est à toi, connecte ton Foxcyan ID.")
 		}
 		if r.StatusCode != 200 {
 			return nil, fmt.Errorf("MyGit a répondu %d.", r.StatusCode)
@@ -97,11 +127,12 @@ func prendsDepot(ctx context.Context, d *Depot, vers string) error {
 		}
 		var j struct {
 			Branche string `json:"branche"`
+			Sha     string `json:"sha"`
 		}
 		if json.Unmarshal(b, &j) != nil || !reBranche.MatchString(j.Branche) {
 			return errors.New("Ce dépôt est vide.")
 		}
-		d.Branche = j.Branche
+		d.Branche, *sha = j.Branche, j.Sha
 	}
 	b, err := lit(d.Adresse+"/archive/"+url.PathEscape(d.Branche)+".zip", maxZip)
 	if err != nil {

@@ -1,27 +1,21 @@
 package main
 
 import (
-	"archive/zip"
 	"bytes"
-	"compress/gzip"
 	_ "embed"
-	"encoding/binary"
-	"encoding/json"
 	"errors"
 	"fmt"
 	"html"
 	"image"
-	"image/color"
-	_ "image/gif"
-	_ "image/jpeg"
-	"image/png"
-	"io"
 	"io/fs"
 	"os"
 	"path/filepath"
 	"regexp"
+	"slices"
 	"strings"
 	"time"
+
+	"foxcyan/mybuild/fabrique"
 )
 
 //go:embed coquille/coquille.exe.gz
@@ -56,36 +50,11 @@ func logo(site string, cote int) []byte {
 			}
 		}
 	}
-	im, _, err := image.Decode(bytes.NewReader(src))
+	b, err := fabrique.Icone(src, cote)
 	if err != nil {
 		return icone
 	}
-	b := im.Bounds()
-	w, h := b.Dx(), b.Dy()
-	m := max(w, h)
-	o := image.NewNRGBA(image.Rect(0, 0, cote, cote))
-	for y := range cote {
-		for x := range cote { // moyenne des pixels couverts, l'image centrée dans un carré
-			x0, x1 := x*m/cote-(m-w)/2, max((x+1)*m/cote, x*m/cote+1)-(m-w)/2
-			y0, y1 := y*m/cote-(m-h)/2, max((y+1)*m/cote, y*m/cote+1)-(m-h)/2
-			var r, g, bl, a, n uint64
-			for v := y0; v < y1; v++ {
-				for u := x0; u < x1; u++ {
-					n++
-					if u >= 0 && v >= 0 && u < w && v < h {
-						c := color.NRGBA64Model.Convert(im.At(b.Min.X+u, b.Min.Y+v)).(color.NRGBA64)
-						r, g, bl, a = r+uint64(c.R)*uint64(c.A), g+uint64(c.G)*uint64(c.A), bl+uint64(c.B)*uint64(c.A), a+uint64(c.A)
-					}
-				}
-			}
-			if a > 0 {
-				o.SetNRGBA(x, y, color.NRGBA{uint8(r / a >> 8), uint8(g / a >> 8), uint8(bl / a >> 8), uint8(a / n >> 8)})
-			}
-		}
-	}
-	var z bytes.Buffer
-	(&png.Encoder{CompressionLevel: png.BestCompression}).Encode(&z, o)
-	return z.Bytes()
+	return b
 }
 
 var interdits = map[string]bool{"node_modules": true, ".git": true, ".github": true, ".vscode": true, ".idea": true}
@@ -128,91 +97,40 @@ func (t *Travail) emballe(site, cible string) ([]string, error) {
 	if l["index.html"] == "" {
 		return nil, errors.New("Il manque la page index.html.")
 	}
-	titre := t.titre(site)
-	nom := apprete(t.Depot.Nom, "application")
-	id := strings.ToLower(t.Depot.Proprio + "." + t.Depot.Nom)
-	t.dis(fmt.Sprintf("%d fichiers, titre « %s »", len(l), titre))
-	but := filepath.Join(t.dossier, "sortie", nom)
-	if cible == "android" {
-		but += ".apk"
-		if err := faitAPK(but, l, titre, paquetAndroid(t.Depot.Proprio, t.Depot.Nom), logo(site, 192)); err != nil {
-			return nil, err
-		}
-		return t.range_([]string{but}, cible)
-	}
-	c := coqLin
-	if cible == "windows" {
-		c = coqWin
-		but += ".exe"
-	}
-	g, err := gzip.NewReader(bytes.NewReader(c))
-	if err != nil {
+	f := fabrique.Fiche{Id: paquetAndroid(t.Depot.Proprio, t.Depot.Nom), Titre: t.titre(site), Dev: t.Depot.Proprio, Code: uint32(time.Now().Unix() / 60), Version: time.Now().Format("2006.1.2")}
+	if err := f.Verifie(); err != nil {
 		return nil, err
 	}
-	prog, err := io.ReadAll(g)
-	if err != nil {
-		return nil, err
+	t.dis(fmt.Sprintf("%d fichiers, titre « %s »", len(l), f.Titre))
+	noms := make([]string, 0, len(l))
+	for n := range l {
+		noms = append(noms, n)
 	}
-	if cible == "windows" {
-		mettreIcone(prog, logo(site, 256))
+	slices.Sort(noms)
+	var e []fabrique.Entree
+	for _, n := range noms {
+		p := l[n]
+		e = append(e, fabrique.Entree{Nom: n, Lis: func() ([]byte, error) { return os.ReadFile(p) }})
 	}
-	f, err := os.OpenFile(but, os.O_CREATE|os.O_WRONLY|os.O_TRUNC, 0o755)
-	if err != nil {
-		return nil, err
-	}
-	defer f.Close()
-	if _, err := f.Write(prog); err != nil {
-		return nil, err
-	}
-	z := zip.NewWriter(f)
-	z.SetOffset(int64(len(prog)))
-	meta, _ := json.Marshal(map[string]string{"id": id, "titre": titre, "fait": time.Now().UTC().Format(time.RFC3339)})
-	w, err := z.Create("mybuild.json")
-	if err != nil {
-		return nil, err
-	}
-	w.Write(meta)
-	w, _ = z.Create("icone.png")
-	w.Write(logo(site, 256))
-	for n, p := range l {
-		w, err := z.Create("www/" + n)
-		if err != nil {
-			return nil, err
-		}
-		s, err := os.Open(p)
-		if err != nil {
-			return nil, err
-		}
-		_, err = io.Copy(w, s)
-		s.Close()
-		if err != nil {
-			return nil, err
-		}
-	}
-	if err := z.Close(); err != nil {
-		return nil, errors.New("Le disque est plein.")
-	}
-	if err := f.Close(); err != nil {
-		return nil, err
-	}
-	return t.range_([]string{but}, cible)
+	// le fichier garde le nom du dépôt
+	return nil, t.assemble(f, e, logo(site, 512), cible)
 }
 
-// mettreIcone remplace l'image réservée dans la coquille Windows. La place est fixe : les octets en trop
-// après la fin d'un PNG sont ignorés.
-var marque = []byte("MYBUILD-ICONE-RESERVEE")
-
-func mettreIcone(prog, png []byte) {
-	i := bytes.Index(prog, marque)
-	if i < 0 {
-		return
+func paquetAndroid(a, b string) string {
+	f := func(s string) string {
+		var o strings.Builder
+		for _, r := range strings.ToLower(s) {
+			if r >= 'a' && r <= 'z' || r >= '0' && r <= '9' {
+				o.WriteRune(r)
+			} else {
+				o.WriteByte('_')
+			}
+		}
+		s = o.String()
+		if len(s) > 36 {
+			s = s[:36]
+		}
+		return "a" + s // jamais un chiffre ni un mot réservé en premier
 	}
-	// la marque est dans un bloc « tEXt » : le PNG commence 8 (signature) + 25 (IHDR) + 8 octets avant
-	d := i - 41
-	n := int(binary.LittleEndian.Uint32(prog[i+len(marque):]))
-	if d < 0 || len(png) > n || !bytes.HasPrefix(prog[d:], []byte("\x89PNG")) {
-		return
-	}
-	clear(prog[d : d+n])
-	copy(prog[d:], png)
+	return "fr.foxcyan.application." + f(a) + "." + f(b)
 }

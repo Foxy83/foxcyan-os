@@ -10,15 +10,24 @@ import (
 	"mime"
 	"net"
 	"net/http"
+	"net/url"
 	"os"
 	"path"
 	"path/filepath"
+	"regexp"
+	"runtime"
 	"strings"
 	"sync/atomic"
 	"time"
+
+	"foxcyan/mybuild/fenetre"
 )
 
-type fiche struct{ Id, Titre string }
+type fiche struct {
+	Id, Titre, Url, Description string
+	Largeur, Hauteur            int
+	Plein, Dedans               bool
+}
 
 func main() {
 	moi, err := os.Executable()
@@ -46,6 +55,24 @@ func main() {
 			r.Close()
 		}
 	}
+	if m.Id == "" {
+		os.Exit(4)
+	}
+	o := fenetre.Options{Titre: m.Titre, Id: propre.ReplaceAllString(m.Id, "_"), Icone: ic, Largeur: max(m.Largeur, 480), Hauteur: max(m.Hauteur, 480), Plein: m.Plein}
+	if o.Largeur == 480 {
+		o.Largeur, o.Hauteur = 1200, 800
+	}
+	o.Donnees = dossier(o.Id)
+	if auMenu(moi, m, ic, o.Id) {
+		return
+	}
+	if m.Url != "" { // site en ligne : la fenêtre va directement dessus
+		if u, err := url.Parse(m.Url); err == nil && !m.Dedans {
+			o.Domaine = u.Hostname()
+		}
+		montre(m.Url, o)
+		return
+	}
 	// toujours le même port : c'est lui qui garde les sauvegardes de l'application
 	h := fnv.New32a()
 	h.Write([]byte(m.Id))
@@ -62,7 +89,7 @@ func main() {
 			b, _ := io.ReadAll(io.LimitReader(r.Body, 300))
 			r.Body.Close()
 			if string(b) == m.Id {
-				fenetre("http://"+a+"/", m.Id)
+				montre("http://"+a+"/", o)
 				return
 			}
 		}
@@ -73,14 +100,14 @@ func main() {
 	hote := fmt.Sprintf("127.0.0.1:%d", port)
 	var vus, dernier atomic.Int64
 	dernier.Store(time.Now().Add(40 * time.Second).Unix())
-	go func() { // plus aucune page ouverte : on s'arrête
+	veille := func() { // sans fenêtre à nous : plus aucune page ouverte, on s'arrête
 		for {
 			time.Sleep(3 * time.Second)
 			if vus.Load() == 0 && time.Now().Unix() > dernier.Load() {
 				os.Exit(0)
 			}
 		}
-	}()
+	}
 	mime.AddExtensionType(".js", "text/javascript; charset=utf-8")
 	mime.AddExtensionType(".mjs", "text/javascript; charset=utf-8")
 	mime.AddExtensionType(".wasm", "application/wasm")
@@ -88,8 +115,7 @@ func main() {
 	mime.AddExtensionType(".svg", "image/svg+xml")
 	mime.AddExtensionType(".json", "application/json")
 	mime.AddExtensionType(".webmanifest", "application/manifest+json")
-	go fenetre("http://"+hote+"/", m.Id)
-	http.Serve(e, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
+	go http.Serve(e, http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		if r.Host != hote {
 			http.Error(w, "", 421)
 			return
@@ -180,4 +206,29 @@ func main() {
 		w.WriteHeader(st)
 		w.Write(b)
 	}))
+	if fenetre.Ouvre("http://"+hote+"/", o) == nil {
+		return
+	}
+	secours("http://"+hote+"/", o.Id)
+	veille()
+}
+
+var propre = regexp.MustCompile(`[^a-z0-9._-]`)
+
+// montre ouvre la fenêtre de l'application. S'il manque le moteur d'affichage, un navigateur prend le relais.
+func montre(u string, o fenetre.Options) {
+	if fenetre.Ouvre(u, o) != nil {
+		secours(u, o.Id)
+	}
+}
+
+func dossier(id string) string {
+	d, err := os.UserConfigDir()
+	if runtime.GOOS == "windows" {
+		d, err = os.Getenv("LOCALAPPDATA"), nil
+	}
+	if err != nil || d == "" {
+		d = os.TempDir()
+	}
+	return filepath.Join(d, "mybuild-applications", id)
 }

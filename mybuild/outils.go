@@ -31,14 +31,16 @@ type Outil struct {
 }
 
 var outils = map[string]Outil{
-	"zig":    {"zig", "Zig (compilateur C et C++)", "pypi.org", 85},
-	"cmake":  {"cmake", "CMake", "pypi.org", 45},
-	"ninja":  {"ninja", "Ninja", "pypi.org", 1},
-	"uv":     {"uv", "uv (Python)", "pypi.org", 22},
-	"go":     {"go", "Go", "go.dev", 80},
-	"node":   {"node", "Node.js", "nodejs.org", 35},
-	"rust":   {"rust", "Rust", "static.rust-lang.org", 180},
-	"dotnet": {"dotnet", ".NET", "builds.dotnet.microsoft.com", 220},
+	"zig":     {"zig", "Zig (compilateur C et C++)", "pypi.org", 85},
+	"cmake":   {"cmake", "CMake", "pypi.org", 45},
+	"ninja":   {"ninja", "Ninja", "pypi.org", 1},
+	"uv":      {"uv", "uv (Python)", "pypi.org", 22},
+	"go":      {"go", "Go", "go.dev", 80},
+	"node":    {"node", "Node.js", "nodejs.org", 35},
+	"rust":    {"rust", "Rust", "static.rust-lang.org", 180},
+	"dotnet":  {"dotnet", ".NET", "builds.dotnet.microsoft.com", 220},
+	"java":    {"java", "Java 17 (Eclipse Temurin)", "adoptium.net", 190},
+	"android": {"android", "Outils Android", "dl.google.com", 150},
 }
 
 var pypi = map[string][2]string{"zig": {"ziglang", "0.14.1"}, "cmake": {"cmake", "3.31.6"}, "ninja": {"ninja", "1.11.1"}, "uv": {"uv", "0.7.13"}}
@@ -55,7 +57,13 @@ func dossierOutils() string { return filepath.Join(donnees(), "outils") }
 // chemin rend le programme de l'outil s'il est déjà là.
 func chemin(id string) string {
 	d := filepath.Join(dossierOutils(), id)
-	c := map[string]string{"zig": "ziglang/zig", "cmake": "cmake/data/bin/cmake", "ninja": "programme/ninja", "uv": "programme/uv", "go": "go/bin/go", "node": "node", "rust": "cargo/bin/cargo", "dotnet": "dotnet"}[id]
+	c := map[string]string{"zig": "ziglang/zig", "cmake": "cmake/data/bin/cmake", "ninja": "programme/ninja", "uv": "programme/uv", "go": "go/bin/go", "node": "node", "rust": "cargo/bin/cargo", "dotnet": "dotnet", "java": "bin/java", "android": "cmdline-tools/latest/lib/sdkmanager-classpath.jar"}[id]
+	if id == "android" {
+		if p := filepath.Join(d, filepath.FromSlash(c)); existe(filepath.Join(d, ".pret")) && existe(p) {
+			return p
+		}
+		return ""
+	}
 	if id == "node" && runtime.GOOS != "windows" {
 		c = "bin/node"
 	}
@@ -303,6 +311,38 @@ func installe(ctx context.Context, id string, dis func(string), avance func(int6
 			return err
 		}
 		if err := ouvreArchive(arc, nom, tmp, 1); err != nil {
+			return err
+		}
+	case "java":
+		a := map[string]string{"amd64": "x64", "arm64": "aarch64"}[arch]
+		b, err := texteWeb(ctx, "https://api.adoptium.net/v3/assets/latest/17/hotspot?image_type=jdk&vendor=eclipse&os="+choix("windows", "linux")+"&architecture="+a, 4<<20)
+		if err != nil {
+			return err
+		}
+		var j []struct {
+			Binary struct {
+				Package struct{ Name, Link, Checksum string }
+			}
+		}
+		if json.Unmarshal(b, &j) != nil || len(j) == 0 {
+			return errors.New("Java n’existe pas pour ton ordinateur.")
+		}
+		p := j[0].Binary.Package
+		if err := telecharge(ctx, p.Link, p.Checksum, arc, avance); err != nil {
+			return err
+		}
+		if err := ouvreArchive(arc, p.Name, tmp, 1); err != nil {
+			return err
+		}
+	case "android": // version et empreintes affichées sur developer.android.com/studio
+		n, s := "linux", "2d2d50857e4eb553af5a6dc3ad507a17adf43d115264b1afc116f95c92e5e258"
+		if win {
+			n, s = "win", "4d6931209eebb1bfb7c7e8b240a6a3cb3ab24479ea294f3539429574b1eec862"
+		}
+		if err := telecharge(ctx, "https://dl.google.com/android/repository/commandlinetools-"+n+"-11076708_latest.zip", s, arc, avance); err != nil {
+			return err
+		}
+		if err := ouvreZip(arc, filepath.Join(tmp, "cmdline-tools", "latest"), 1); err != nil {
 			return err
 		}
 	case "rust":

@@ -14,6 +14,8 @@ import (
 	"sort"
 	"strings"
 	"unicode"
+
+	"foxcyan/mybuild/fabrique"
 )
 
 // Recette : une façon de compiler le projet. Les commandes sont montrées avant d'être lancées.
@@ -205,7 +207,7 @@ func detecte(racine string) []Recette {
 			}
 		}
 		if (d.f["build.gradle"] || d.f["build.gradle.kts"]) && (d.f["gradlew"] || d.f["gradlew.bat"]) && !couvert(rel, "gradle") {
-			r := Recette{Genre: "gradle", Titre: "Application Android ou Java (Gradle)" + lieu, Dossier: rel, Cibles: []string{"android"}, Commandes: []string{"gradlew assembleDebug"}, Execute: true, Remarque: "Il faut Java et le SDK Android sur cet ordinateur : MyBuild ne les installe pas."}
+			r := Recette{Genre: "gradle", Titre: "Application Android ou Java (Gradle)" + lieu, Dossier: rel, Cibles: []string{"android"}, Outils: []string{"java", "android"}, Commandes: []string{"gradlew assembleRelease, sinon assembleDebug", "signature de l’APK avec ta clé"}, Execute: true, Remarque: "La première fois, Gradle télécharge aussi la version d’Android demandée par le projet : compte plusieurs minutes."}
 			aj(r)
 		}
 	}
@@ -424,19 +426,24 @@ func compile(ctx context.Context, t *Travail, r Recette, cible string) ([]string
 	case "web":
 		return t.emballe(src, cible)
 	case "gradle":
-		if os.Getenv("JAVA_HOME") == "" || os.Getenv("ANDROID_HOME") == "" && os.Getenv("ANDROID_SDK_ROOT") == "" {
-			return nil, errors.New("Il faut Java et le SDK Android sur cet ordinateur, avec JAVA_HOME et ANDROID_HOME. MyBuild ne peut pas les installer : leur licence doit être acceptée par toi.")
+		java, sdk := filepath.Dir(filepath.Dir(chemin("java"))), filepath.Join(t.cache(), "sdk")
+		// les outils restent intacts : le projet travaille avec sa propre copie des licences et des paquets
+		if err := t.sdk(ctx, java, sdk); err != nil {
+			return nil, err
 		}
-		s := os.Getenv("ANDROID_HOME")
-		if s == "" {
-			s = os.Getenv("ANDROID_SDK_ROOT")
-		}
-		env := []string{"JAVA_HOME=" + os.Getenv("JAVA_HOME"), "ANDROID_HOME=" + s, "GRADLE_USER_HOME=" + filepath.Join(t.cache(), "gradle"), "ANDROID_USER_HOME=" + filepath.Join(t.cache(), "android")}
+		os.WriteFile(filepath.Join(src, "local.properties"), []byte("sdk.dir="+strings.NewReplacer("\\", "\\\\", ":", "\\:").Replace(sdk)+"\n"), 0o644)
+		env := []string{"JAVA_HOME=" + java, "ANDROID_HOME=" + sdk, "ANDROID_SDK_ROOT=" + sdk, "GRADLE_USER_HOME=" + filepath.Join(t.cache(), "gradle"), "ANDROID_USER_HOME=" + filepath.Join(t.cache(), "android")}
 		var err error
-		if runtime.GOOS == "windows" {
-			err = t.lance(ctx, src, env, filepath.Join(src, "gradlew.bat"), "assembleDebug", "--no-daemon")
-		} else {
-			err = t.lance(ctx, src, env, "/bin/sh", "./gradlew", "assembleDebug", "--no-daemon")
+		for _, tache := range []string{"assembleRelease", "assembleDebug"} {
+			if runtime.GOOS == "windows" {
+				err = t.lance(ctx, src, env, filepath.Join(src, "gradlew.bat"), tache, "--no-daemon", "--console=plain")
+			} else {
+				err = t.lance(ctx, src, env, "/bin/sh", "./gradlew", tache, "--no-daemon", "--console=plain")
+			}
+			if err == nil || ctx.Err() != nil {
+				break
+			}
+			t.dis("› La version finale ne se compile pas, essai de la version de test")
 		}
 		if err != nil {
 			return nil, err
@@ -448,6 +455,26 @@ func compile(ctx context.Context, t *Travail, r Recette, cible string) ([]string
 			}
 			return nil
 		})
+		for i, p := range l { // une version finale sort sans signature : Android la refuserait
+			if !strings.HasSuffix(p, "-unsigned.apk") {
+				continue
+			}
+			k, err := cleAndroid(t.Depot.Proprio)
+			if err != nil {
+				return nil, err
+			}
+			b, err := os.ReadFile(p)
+			if err == nil {
+				b, err = fabrique.Signe(b, k)
+			}
+			if err != nil {
+				return nil, err
+			}
+			l[i] = strings.TrimSuffix(p, "-unsigned.apk") + ".apk"
+			if err := os.WriteFile(l[i], b, 0o644); err != nil {
+				return nil, err
+			}
+		}
 		return range1(l...)
 	}
 	return nil, errors.New("Recette inconnue.")
@@ -477,4 +504,23 @@ func programmes(d, cible string, prof int) []string {
 		return nil
 	})
 	return l
+}
+
+// sdk prépare le SDK Android du projet. La licence a été acceptée par la personne avant d'arriver ici.
+func (t *Travail) sdk(ctx context.Context, java, sdk string) error {
+	if existe(filepath.Join(sdk, "licenses", "android-sdk-license")) {
+		return nil
+	}
+	lien := filepath.Join(sdk, "cmdline-tools", "latest")
+	if err := os.MkdirAll(filepath.Dir(lien), 0o755); err != nil {
+		return err
+	}
+	cp := filepath.Dir(filepath.Dir(chemin("android")))
+	t.entree = strings.Repeat("y\n", 40)
+	defer func() { t.entree = "" }()
+	err := t.lance(ctx, sdk, []string{"JAVA_HOME=" + java}, filepath.Join(java, "bin", "java"+ext()), "-Dcom.android.sdklib.toolsdir="+cp, "-classpath", chemin("android"), "com.android.sdklib.tool.sdkmanager.SdkManagerCli", "--sdk_root="+sdk, "--licenses")
+	if err != nil || !existe(filepath.Join(sdk, "licenses", "android-sdk-license")) {
+		return errors.New("Les outils Android ne se sont pas installés. Le journal dit pourquoi.")
+	}
+	return nil
 }

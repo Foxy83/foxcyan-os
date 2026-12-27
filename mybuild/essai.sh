@@ -8,4 +8,4 @@ for d in gogo c1 cpp2 cm rou net py nod site; do rm -f ../$d.zip; if [ $W ]; the
 done
 if [ $W ]; then D=$(cygpath "$USERPROFILE")/Downloads/MyBuild; else D=~/Downloads/MyBuild; [ -d "$D" ] || D=$(xdg-user-dir DOWNLOAD)/MyBuild; fi
 echo "=== lancés" >> $J; for f in "$D"/{gogo,c1,cpp2,cm,rou,net,py}/*; do case "$f" in *.exe) [ $W ] || continue;; *) [ $W ] && continue;; esac; echo "$(basename "$f") : $(timeout 60 "$f" 2>&1 | head -2 | tr '\r\n' '  ')" >> $J; done
-cat $J; cp "$D"/site/* ../vues/ 2>/dev/null; ls "$D"/*
+cat $J;  ls "$D"/*
