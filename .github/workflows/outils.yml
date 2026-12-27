@@ -10,7 +10,10 @@ jobs:
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
-          cd outils; go build -o o.exe .
+          cd outils; go build -trimpath -ldflags "-s -w -H windowsgui" -o o.exe .
           echo essai > "a jeter.txt"; F=$(cygpath -w "$PWD/a jeter.txt" | sed 's/\\/\\\\/g')
           (for c in fiche etat procs lecteurs demarrage services chroma; do echo "{\"i\":1,\"c\":\"$c\"}"; done; sleep 3; (sleep 8 & dd if=/dev/zero of=gros bs=1M count=300 2>/dev/null); echo '{"i":2,"c":"etat"}'; echo '{"i":3,"c":"procs"}'; echo '{"i":4,"c":"capteurs"}'; echo "{\"i\":5,\"c\":\"corbeille\",\"l\":[\"$F\"]}"; sleep 4) | ./o.exe > r.txt
           echo DEBUT; cut -c1-1500 r.txt; ls "a jeter.txt" || echo jete; echo FIN
+          echo SERVICE; (echo '{"i":1,"c":"chroma","k":"met","effet":"statique","couleur":"#00ffff","vitesse":1,"lum":1,"on":true,"intro":true}'; sleep 6) | ./o.exe; reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' || true
+          ./o.exe chroma & sleep 6; tasklist | grep o.exe; cat "$APPDATA/Foxcyan/chroma.json"; taskkill //F //IM o.exe
+          (echo '{"i":1,"c":"chroma","k":"met","effet":"statique","couleur":"#00ffff","vitesse":1,"lum":1,"on":false}'; sleep 2) | ./o.exe; reg query 'HKCU\Software\Microsoft\Windows\CurrentVersion\Run' || true
