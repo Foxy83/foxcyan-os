@@ -350,8 +350,12 @@ func lecteurs() []M {
 		}
 		acc(f[1], f[0], f[2])
 	}
-	if len(l) == 0 {
-		acc("/", "/", "")
+	if len(l) == 0 { // FoxcyanOS : « / » est une image en lecture seule, la place est dans /var
+		if _, e := os.Stat("/var/home"); e == nil {
+			acc("/var/home", "/var", "")
+		} else {
+			acc("/", "/", "")
+		}
 	}
 	return l
 }
