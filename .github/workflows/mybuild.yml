@@ -12,7 +12,7 @@ jobs:
       - name: Coquille Android
         run: |
           A=$ANDROID_HOME/platforms/$(ls $ANDROID_HOME/platforms | grep -E '^android-3[5-9]$' | sort -V | tail -1)/android.jar; B=$ANDROID_HOME/build-tools/$(ls $ANDROID_HOME/build-tools | sort -V | tail -1)
-          cd mybuild/android; javac -source 11 -target 11 -bootclasspath $A -classpath $A -d o MainActivity.java; $B/d8 --release --min-api 24 --lib $A --output . $(find o -name '*.class'); ls -la; cp classes.dex ../fabrique/; echo "=EXE= classes.dex"; base64 -w 3000 classes.dex; echo; echo "=FIN="
+          cd mybuild/android; javac -source 11 -target 11 -classpath $A -d o MainActivity.java; $B/d8 --release --min-api 24 --lib $A --output . $(find o -name '*.class'); ls -la; cp classes.dex ../fabrique/; echo "=EXE= classes.dex"; base64 -w 3000 classes.dex; echo; echo "=FIN="
       - name: Fabriquer
         run: pip install ziglang==0.14.1; ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash mybuild/fabrique.sh
       - name: Projet Android d'essai
