@@ -10,7 +10,7 @@ on:
       disque: { description: "Instants et gestes sur le système installé", default: "" }
       image: { description: "Image du système installé", type: choice, options: [stable, essai], default: stable }
       couche: { description: "Poser les fichiers du dépôt sur l'image", type: boolean, default: false }
-      scene: { description: "Ce que fait le système installé", type: choice, options: [bureau, identifiants, sansechec], default: identifiants }
+      scene: { description: "Ce que fait le système installé", type: choice, options: [bureau, remote, identifiants, sansechec], default: identifiants }
       sb: { description: "Démarrage sécurisé", type: boolean, default: false }
 jobs:
   iso:

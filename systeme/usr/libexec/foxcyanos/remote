@@ -165,7 +165,7 @@ class Lien:
         if self.fini: return
         if faute: self.envoie({"t": "panne", "v": faute}); GLib.timeout_add(700, self.fin, "panne"); return
         Gst = G[0]; src = "videotestsrc is-live=true pattern=ball ! video/x-raw,width=1600,height=900,framerate=30/1 ! identity name=src" if ESSAI else "pipewiresrc name=src fd=%d path=%d do-timestamp=true keepalive-time=500 always-copy=true" % (fd, noeud)
-        self.source = Gst.parse_bin_from_description(src + " ! video/x-raw,max-framerate=30/1 ! queue leaky=downstream max-size-buffers=2 ! videoconvertscale n-threads=4 add-borders=true ! capsfilter name=taille caps=video/x-raw,format=I420,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2", True) if not ESSAI else Gst.parse_bin_from_description(src + " ! queue ! videoconvertscale ! capsfilter name=taille caps=video/x-raw,format=I420", True)
+        self.source = Gst.parse_bin_from_description(src + " ! video/x-raw,width=[16,16384],height=[16,16384] ! queue leaky=downstream max-size-buffers=2 ! videorate drop-only=true ! video/x-raw,framerate=[0/1,30/1] ! videoconvertscale n-threads=4 add-borders=true ! capsfilter name=taille caps=video/x-raw,format=I420,pixel-aspect-ratio=1/1 ! queue leaky=downstream max-size-buffers=2", True) if not ESSAI else Gst.parse_bin_from_description(src + " ! queue ! videoconvertscale ! capsfilter name=taille caps=video/x-raw,format=I420", True)
         self.source.get_by_name("src").get_static_pad("src").connect("notify::caps", lambda p, _: GLib.idle_add(self.mesure, p)); self.ajoute(self.source, "si"); GLib.timeout_add(400, self.regle_debit)
         if ESSAI: return
         try: s = subprocess.run(["pactl", "get-default-sink"], capture_output=True, text=True, timeout=4).stdout.strip()
@@ -181,7 +181,9 @@ class Lien:
     def mesure(self, pad):
         c = pad.get_current_caps()
         if not c or self.fini: return False
-        s = c.get_structure(0); l, h = s.get_value("width"), s.get_value("height"); m = min(1, TAILLE[self.q] / l); self.reel = pad; L, H = int(l * m) // 2 * 2, int(h * m) // 2 * 2
+        s = c.get_structure(0); l, h = s.get_value("width"), s.get_value("height"); dit("écran :", c.to_string()[:200])
+        if l < 16 or h < 16: return False # taille provisoire du bureau, la vraie suit
+        m = min(1, TAILLE[self.q] / l); self.reel = pad; L, H = int(l * m) // 2 * 2, int(h * m) // 2 * 2
         self.source.get_by_name("taille").set_property("caps", G[0].Caps.from_string("video/x-raw,format=I420,pixel-aspect-ratio=1/1,width=%d,height=%d" % (L, H))); return False
     def regle_debit(self, p=0.0):
         a, b = DEBIT[self.q]; self.debit = max(a, min(b, self.debit * (0.72 if p > 0.08 else 0.88 if p > 0.03 else 1.12 if p < 0.005 else 1))); self.e.set_property("target-bitrate", int(self.debit * 1000)); return False
