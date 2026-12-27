@@ -1,0 +1,29 @@
+name: Bascule
+on:
+  push: { branches: [reparation] }
+  workflow_dispatch:
+    inputs:
+      depuis: { description: "Version de départ", default: "0.3" }
+      cible: { description: "Image d'arrivée", default: "ghcr.io/foxy83/foxcyanos:stable" }
+jobs:
+  bascule:
+    runs-on: ubuntu-latest
+    permissions: { contents: read, packages: read }
+    steps:
+      - uses: jlumbroso/free-disk-space@ceedf095f4ec1a097402bc6bd80831f2e1a6fde6 # v2.0.0
+      - run: sudo apt-get update -q; sudo apt-get install -yq qemu-system-x86 qemu-utils ovmf socat imagemagick skopeo
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+        with: { path: code }
+      - run: |
+          V='${{ inputs.depuis || '0.3' }}'; [[ "$V" =~ ^[0-9.]+$ ]]; skopeo list-tags docker://ghcr.io/foxy83/foxcyanos | jq -r '.Tags[]' | grep '^0' | tr '\n' ' '; T=$(skopeo list-tags docker://ghcr.io/foxy83/foxcyanos | jq -r '.Tags[]' | grep "^$V\." | sort | tail -1); echo "départ $T"
+          I=ghcr.io/foxy83/foxcyanos:$T; sudo truncate -s 80G disque.img; sudo podman pull -q $I
+          sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v "$PWD:/s" $I bootc install to-disk --via-loopback --target-imgref ghcr.io/foxy83/foxcyanos:stable --generic-image --filesystem btrfs --wipe --karg console=ttyS0 --karg quiet --karg rhgb /s/disque.img
+          sudo podman rmi -af
+          sudo env DUREE=3000 CIBLE='${{ inputs.cible || 'ghcr.io/foxy83/foxcyanos:stable' }}' bash code/essai/lance.sh @bascule
+      - name: Photos dans le journal
+        if: always()
+        run: |
+          for f in vues/*.jpg; do echo "=PHOTO= $(basename $f)"; convert "$f" -resize 1100x -quality 70 - | base64 -w 3000; echo; done; echo "=FIN="
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: always()
+        with: { name: bascule, path: vues, retention-days: 3 }

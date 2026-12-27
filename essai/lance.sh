@@ -12,6 +12,7 @@ if [[ "$o" == @* ]]; then
   if [[ "$s0" == @sansechec ]]; then e=$(printf '[Service]\nType=exec\nTimeoutStartSec=1h\nStandardOutput=journal+console\nStandardError=journal+console\nExecStart=/bin/bash -c "sleep 100; echo ESSAI-LIGNE; cat /proc/cmdline; if [ ! -e /var/essai ]; then cat /boot/grub2/custom.cfg; touch /var/essai; /usr/libexec/foxcyanos/demarrage sansechec; grub2-editenv /boot/grub2/grubenv list; sync; systemctl reboot; else sleep 25; grub2-editenv /boot/grub2/grubenv list; systemctl --failed --no-pager; ls -la /dev/dri; ls /var/home/foxy/.cache/foxcyanos/sans-echec/config; systemctl --user -M foxy@ show-environment | grep -E \\"XDG_CONFIG|LIBGL\\"; if [ ! -e /var/essai2 ]; then sleep 45; touch /var/essai2; systemctl reboot; fi; fi"\n' | base64 -w0); fi
   if [[ "$s0" == @bureau ]]; then e=$(printf '[Service]\nType=exec\nExecStart=/usr/libexec/essai-scene\n' | base64 -w0); fi
   if [[ "$s0" == @remote ]]; then e=$(printf '[Service]\nType=exec\nExecStart=/usr/libexec/essai-scene remote\n' | base64 -w0); s0=@bureau; fi
+  if [[ "$s0" == @bascule ]]; then e=$(printf '[Service]\nType=exec\nExecStart=/bin/bash -c "echo %s | base64 -d | gunzip | bash"\n' "$(sed "s#CIBLE#${CIBLE:-ghcr.io/foxy83/foxcyanos:stable}#" "$(dirname "$0")/bascule-scene.sh" | gzip -9 | base64 -w0)" | base64 -w0); s0=@bureau; fi
   w=$(printf '[Unit]\nWants=essai.service\n' | base64 -w0)
   c=(-smbios "type=11,value=io.systemd.credential.binary:systemd.extra-unit.essai.service=$e" -smbios "type=11,value=io.systemd.credential.binary:systemd.unit-dropin.multi-user.target=$w" -smbios "type=11,value=io.systemd.credential.binary:sysusers.extra=$u" -smbios "type=11,value=io.systemd.credential.binary:tmpfiles.extra=$t")
 fi
@@ -25,7 +26,7 @@ q=$!; d=$SECONDS
 photo() { echo "screendump $PWD/v.ppm" | socat - UNIX-CONNECT:mon.sock >/dev/null; sleep 0.6; convert v.ppm "vues/$1.jpg"; }
 if [[ "${s0:-}" == @bureau ]]; then # la scène demande elle-même ses photos et ses gestes
   n=0
-  while ((SECONDS - d < 1500)) && kill -0 $q; do
+  while ((SECONDS - d < ${DUREE:-1500})) && kill -0 $q; do
     mapfile -t l < <(tr -d '\r' < "vues/${P:-a}serie.txt" | grep -ao "ESSAI-[A-Z]* *[a-zA-Z0-9_,+-]*")
     while ((n < ${#l[@]})); do case "${l[n]}" in *PHOTO*) photo "${l[n]#* }";; *GESTE*) python3 "$(dirname "$0")/geste.py" "${l[n]#* }";; *FINI*) break 2;; esac; n=$((n + 1)); done
     sleep 0.15
