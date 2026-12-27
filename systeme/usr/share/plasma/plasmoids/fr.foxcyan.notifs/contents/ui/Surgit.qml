@@ -13,6 +13,7 @@ Window {
     signal lien(string url)
     readonly property bool anime: Kirigami.Units.longDuration > 1
     color: "transparent"
+    transientParent: null
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     width: 400
     height: Math.max(1, Math.min(Screen.height * 0.8, hauteur))

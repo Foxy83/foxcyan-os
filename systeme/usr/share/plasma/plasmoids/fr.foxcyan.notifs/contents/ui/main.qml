@@ -37,7 +37,7 @@ PlasmoidItem {
         reglages.save(); regarde()
     }
     Timer { interval: 30000; repeat: true; running: true; onTriggered: { root.minute++; root.regarde() } }
-    Component.onCompleted: regarde()
+    Component.onCompleted: { regarde(); place() }
 
     NM.Notifications {
         id: surgies
@@ -60,11 +60,16 @@ PlasmoidItem {
         sortMode: NM.Notifications.SortByDate
         sortOrder: Qt.DescendingOrder
         groupMode: NM.Notifications.GroupDisabled
-        blacklistedDesktopEntries: reglages.historyBlacklistedApplications
+        blacklistedDesktopEntries: Array.from(reglages.historyBlacklistedApplications || []).filter(x => x !== "@other") // les petites applis comptent aussi
         blacklistedNotifyRcNames: reglages.historyBlacklistedServices
         urgencies: NM.Notifications.CriticalUrgency | NM.Notifications.NormalUrgency | (reglages.lowPriorityHistory ? NM.Notifications.LowUrgency : 0)
     }
-    Loader { active: root.principal; sourceComponent: Surgit { modele: surgies; reglages: root.choix; onLien: u => Qt.openUrlExternally(u) } }
+    // une fenêtre à part : déclarée dans la barre, elle attendrait que celle-ci « s'ouvre » pour s'afficher
+    Component { id: surgitType; Surgit { modele: surgies; reglages: root.choix; onLien: u => Qt.openUrlExternally(u) } }
+    property var surgit: null
+    function place() { if (principal && !surgit) surgit = surgitType.createObject(null); else if (!principal && surgit) { surgit.destroy(); surgit = null } }
+    onPrincipalChanged: place()
+    Component.onDestruction: if (surgit) surgit.destroy()
 
     compactRepresentation: MouseArea {
         id: cloche
