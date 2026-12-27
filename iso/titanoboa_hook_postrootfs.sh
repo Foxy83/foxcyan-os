@@ -275,7 +275,8 @@ fi
 if [[ $desktop_env == kde ]]; then
     # FoxcyanOS : la même barre, avec l'installeur à la place des jeux
     b=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js
-    sed -i 's#t.writeConfig("launchers", \[[^]]*\])#t.writeConfig("launchers", ["applications:liveinst.desktop", "applications:mysurf.desktop", "applications:fr.foxcyan.fichiers.desktop"])#' "$b"
+    b=/usr/share/plasma/plasmoids/fr.foxcyan.barre/contents/config/main.xml # barre de FoxcyanOS : l'installeur en premier
+    sed -i 's#\(<entry name="launchers" type="StringList"><default>\)[^<]*#\1applications:liveinst.desktop,applications:mysurf.desktop,applications:fr.foxcyan.fichiers.desktop#' "$b"
     grep -q 'liveinst.desktop' "$b"
 fi
 
