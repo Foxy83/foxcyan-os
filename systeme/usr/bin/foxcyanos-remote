@@ -64,7 +64,7 @@ class Fenetre(Gtk.ApplicationWindow):
         if s: met(rang("vu", pile(lab("Quelqu’un voit ton écran", "nom"), lab("Connexion en cours depuis " + s["depuis"] + ".", "sous"), hexpand=True), but("Couper", "pilule", self.coupe)))
         if not r.get("cle") or (r.get("code") and not e.get("relie")):
             if r.get("code"):
-                met(rang("", pile(lab("Relie ce PC à ton compte", "nom"), lab("Sur remote.foxcyan.fr, choisis « Relier un PC » et tape ce code. Il marche pendant 15 minutes.", "sous"), lab(r["code"][:4] + " " + r["code"][4:], "code", margin_top=10, margin_bottom=6), self.boutons(but("Ouvrir MyRemote", "pilule", self.site), but("Nouveau code", "creuse", self.demande)), hexpand=True)))
+                met(rang("", pile(lab("Relie ce PC à ton compte", "nom"), lab("En un clic avec MySurf, ou depuis un autre appareil : sur remote.foxcyan.fr, « Relier un PC », puis ce code. Il marche pendant 15 minutes.", "sous"), lab(r["code"][:4] + " " + r["code"][4:], "code", margin_top=10, margin_bottom=6), self.boutons(but("Relier avec MySurf", "pilule", self.site), but("Nouveau code", "creuse", self.demande)), hexpand=True)))
             else:
                 met(rang("", pile(lab("Aucun Foxcyan ID sur ce PC", "nom"), lab("Relie-le à ton compte pour pouvoir y accéder à distance.", "sous"), self.boutons(but("Relier ce PC", "pilule", self.demande, sensitive=not self.occupe)), hexpand=True)))
             if self.faute: met(lab(self.faute, "mal"))
@@ -81,7 +81,7 @@ class Fenetre(Gtk.ApplicationWindow):
         b = Gtk.Box(spacing=10, margin_top=12)
         for x in l: b.append(x)
         return b
-    def site(self): Gio.AppInfo.launch_default_for_uri("https://remote.foxcyan.fr/", None)
+    def site(self): Gio.AppInfo.launch_default_for_uri("https://remote.foxcyan.fr/" + ("#lier=" + C.lit(C.REGL)["code"] if C.lit(C.REGL).get("code") else ""), None)
     def coupe(self): subprocess.Popen(["systemctl", "--user", "kill", "-s", "SIGUSR1", "foxcyanos-remote.service"])
     def debloque(self):
         with C.regle() as d: d["bloque"] = 0; d["faux"] = 0
