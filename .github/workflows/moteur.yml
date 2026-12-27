@@ -1,0 +1,55 @@
+name: PowerUp Studio
+on:
+  push: { branches: [moteur] }
+env: { SOURCE: 4.8-stable }
+jobs:
+  fabrique:
+    name: ${{ matrix.nom }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 350
+    permissions: { contents: read }
+    strategy:
+      fail-fast: false
+      matrix:
+        include:
+          - { nom: linux-editeur, o: "platform=linuxbsd target=editor" }
+          - { nom: linux-modele, o: "platform=linuxbsd target=template_release" }
+          - { nom: linux-modele-debug, o: "platform=linuxbsd target=template_debug" }
+          - { nom: windows-editeur, o: "platform=windows target=editor use_mingw=yes d3d12=no angle=no accesskit=no" }
+          - { nom: windows-modele, o: "platform=windows target=template_release use_mingw=yes d3d12=no angle=no accesskit=no" }
+          - { nom: windows-modele-debug, o: "platform=windows target=template_debug use_mingw=yes d3d12=no angle=no accesskit=no" }
+          - { nom: web-editeur, o: "platform=web target=editor" }
+          - { nom: web-modele, o: "platform=web target=template_release threads=no" }
+          - { nom: web-modele-debug, o: "platform=web target=template_debug threads=no" }
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
+      - run: |
+          git clone -q --depth 1 -b $SOURCE https://github.com/godotengine/godot.git src; python3 powerup/marque.py src
+          sudo apt-get update -q; sudo apt-get install -yq build-essential pkg-config libx11-dev libxcursor-dev libxinerama-dev libgl1-mesa-dev libglu1-mesa-dev libasound2-dev libpulse-dev libudev-dev libxi-dev libxrandr-dev libwayland-dev libwayland-bin mingw-w64 xvfb imagemagick mesa-vulkan-drivers
+          sudo update-alternatives --set x86_64-w64-mingw32-gcc /usr/bin/x86_64-w64-mingw32-gcc-posix; sudo update-alternatives --set x86_64-w64-mingw32-g++ /usr/bin/x86_64-w64-mingw32-g++-posix; pip install -q --break-system-packages scons || pip install -q scons
+      - if: startsWith(matrix.nom, 'web')
+        run: git clone -q --depth 1 https://github.com/emscripten-core/emsdk.git ~/emsdk && ~/emsdk/emsdk install 6.0.12 | tail -1 && ~/emsdk/emsdk activate 6.0.12 | tail -1
+      - run: |
+          cd src; [[ "${{ matrix.nom }}" != web* ]] || source ~/emsdk/emsdk_env.sh
+          scons -j$(nproc) arch=$([[ "${{ matrix.nom }}" == web* ]] && echo wasm32 || echo x86_64) production=yes lto=none debug_symbols=no ${{ matrix.o }} 2>&1 | grep -v "^\[ *[0-9]*%\]" | tail -60; ls -la bin; test -n "$(ls bin)"
+      - if: matrix.nom == 'linux-editeur'
+        continue-on-error: true
+        run: |
+          mkdir -p vues essai/projet; B=$(ls src/bin/*editor* | head -1); $B --version; $B --headless --help | head -5
+          printf '[application]\nconfig/name="Essai"\nrun/main_scene="res://a.tscn"\nconfig/features=PackedStringArray("4.8")\n' > essai/projet/project.godot
+          printf '[gd_scene format=3]\n[node name="Monde" type="Node3D"]\n[node name="Lumiere" type="DirectionalLight3D" parent="."]\ntransform = Transform3D(1, 0, 0, 0, 0.5, 0.86, 0, -0.86, 0.5, 0, 3, 0)\n[node name="Cube" type="CSGBox3D" parent="."]\n[node name="Camera" type="Camera3D" parent="."]\ntransform = Transform3D(1, 0, 0, 0, 1, 0, 0, 0, 1, 0, 0, 4)\n' > essai/projet/a.tscn
+          (Xvfb :9 -screen 0 1600x900x24 & ) ; sleep 2; export DISPLAY=:9 LANG=fr_FR.UTF-8 LC_ALL=C.UTF-8 LANGUAGE=fr
+          timeout 60 $B --rendering-driver opengl3 --project-manager & sleep 40; import -window root vues/1-projets.jpg; sleep 22
+          timeout 120 $B --rendering-driver opengl3 --path essai/projet -e & sleep 90; import -window root vues/2-editeur.jpg; sleep 32
+          for f in vues/*.jpg; do echo "=PHOTO= $(basename $f)"; base64 -w 3000 "$f"; echo; done; echo "=FIN="
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with: { name: "${{ matrix.nom }}", path: src/bin, retention-days: 7 }
+  windows:
+    needs: fabrique
+    runs-on: windows-latest
+    defaults: { run: { shell: bash } }
+    steps:
+      - uses: actions/download-artifact@v5
+        with: { name: windows-editeur, path: bin }
+      - run: |
+          B=$(ls bin/*editor*.exe | grep -v console | head -1); C=$(ls bin/*console* | head -1); "$C" --version; powershell -c "(Get-Item '$B').VersionInfo | Format-List; Get-MpThreatDetection | Format-List"; "$C" --headless --help | head -4
