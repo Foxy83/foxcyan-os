@@ -10,10 +10,11 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: |
           git clone -q --depth 1 -b moteur-windows-editeur https://github.com/Foxy83/foxcyan-os.git ed; cd ed; cat *.zip.* > e.zip; 7z x -y e.zip >/dev/null; ls -la; cd ..
-          U=$(curl -s https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z'); echo $U; curl -sL -o m.7z "$U" || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; cp g/x64/{opengl32,libgallium_wgl}.dll ed/ || true; cp g/x64/{opengl32,libgallium_wgl}.dll . || true
+          U=$(curl -s https://api.github.com/repos/pal1000/mesa-dist-win/releases/latest | grep -o 'https://[^"]*release-msvc.7z'); echo $U; curl -sL -o m.7z "$U" || true; ls -la m.7z; mkdir g; 7z x -y -og m.7z x64 >/dev/null || true; ls g/x64 | head; ls g/x64/*gl*; cp g/x64/*.dll /c/Windows/System32/ 2>/dev/null || true; cp g/x64/libgallium_wgl.dll /c/Windows/System32/mesadrv.dll
       - shell: pwsh
         env: { GALLIUM_DRIVER: llvmpipe }
         run: |
+          $k='HKLM:\SOFTWARE\Microsoft\Windows NT\CurrentVersion\OpenGLDrivers\MSOGL'; New-Item -Force $k | Out-Null; New-ItemProperty $k DLL -Value mesadrv.dll -Force | Out-Null; foreach($n in @{DriverVersion=1;Flags=1;Version=2}.GetEnumerator()) { New-ItemProperty $k $n.Key -Value $n.Value -PropertyType DWord -Force | Out-Null }
           Add-Type -AssemblyName System.Windows.Forms,System.Drawing
           function Photo($n) { $b=[System.Windows.Forms.Screen]::PrimaryScreen.Bounds; $i=New-Object System.Drawing.Bitmap $b.Width,$b.Height; [System.Drawing.Graphics]::FromImage($i).CopyFromScreen(0,0,0,0,$i.Size); $i.Save("$pwd\$n.jpg",[System.Drawing.Imaging.ImageFormat]::Jpeg); Write-Output "=PHOTO= $n.jpg"; [Convert]::ToBase64String([IO.File]::ReadAllBytes("$pwd\$n.jpg")) -split '(.{3000})' | ?{$_}; Write-Output "=FIN=" }
           $e=(Get-ChildItem ed\*editor*.exe | ?{$_.Name -notmatch 'console'})[0].FullName
