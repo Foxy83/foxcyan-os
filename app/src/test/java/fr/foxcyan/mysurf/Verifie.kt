@@ -11,7 +11,7 @@ class Verifie {
         assertEquals("aller retour", String(Chiffre.ouvre(kek, Chiffre.chiffre(kek, "aller retour".toByteArray(), "fxv-item"), "fxv-item")))
     }
     private fun o(s: String) = JSONObject(s)
-    private fun sain(s: JSONObject) { val t = s.getJSONObject("t"); val c = s.getJSONObject("c"); val vus = HashSet<String>(); for (p in c.keys()) { val l = c.getJSONArray(p); for (k in 0 until l.length()) { val i = l.getString(k); assertTrue("double $i", vus.add(i)); assertEquals(p, t.getJSONArray(i).getString(1)) } }; assertEquals(t.keySet(), vus) }
+    private fun sain(s: JSONObject) { val t = s.getJSONObject("t"); val c = s.getJSONObject("c"); val vus = HashSet<String>(); for (p in c.keys()) { val l = c.getJSONArray(p); for (k in 0 until l.length()) { val i = l.getString(k); assertTrue("double $i", vus.add(i)); assertEquals(p, t.getJSONArray(i).getString(1)) } }; assertEquals(t.keys().asSequence().toSet(), vus) }
     @Test fun favoris() {
         val s = o("""{"t":{"A":[0,"toolbar_____","Dossier",""],"B":[1,"A","Un","https://un.fr/"],"C":[1,"toolbar_____","Deux","https://deux.fr/"],"S":[2,"toolbar_____","",""]},"c":{"toolbar_____":["A","S","C"],"A":["B"],"menu________":[],"unfiled_____":[],"mobile______":[]}}""")
         fun j(x: String) { Favoris.joue(s, o(x)); sain(s) }
@@ -20,6 +20,6 @@ class Verifie {
         j("""{"a":"+","i":"F","p":"parti","n":"Quatre","u":"https://quatre.fr/"}"""); assertEquals("mobile______", s.getJSONObject("t").getJSONArray("F").getString(1)) // dossier supprimé ailleurs
         j("""{"a":"=","i":"C","n":"Deux bis","u":"https://deux.fr/x","p":"A"}"""); assertEquals("[\"B\",\"C\"]", s.getJSONObject("c").getJSONArray("A").toString()); assertEquals("https://deux.fr/x", s.getJSONObject("t").getJSONArray("C").getString(3))
         j("""{"a":"=","i":"B","n":"Un","u":"","p":""}"""); assertEquals("https://un.fr/", s.getJSONObject("t").getJSONArray("B").getString(3))
-        j("""{"a":"-","i":"zzz"}"""); j("""{"a":"-","i":"A"}"""); assertEquals(setOf("S", "D", "F"), s.getJSONObject("t").keySet()); assertEquals("[\"S\"]", s.getJSONObject("c").getJSONArray("toolbar_____").toString())
+        j("""{"a":"-","i":"zzz"}"""); j("""{"a":"-","i":"A"}"""); assertEquals(setOf("S", "D", "F"), s.getJSONObject("t").keys().asSequence().toSet()); assertEquals("[\"S\"]", s.getJSONObject("c").getJSONArray("toolbar_____").toString())
     }
 }
