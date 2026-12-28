@@ -1,0 +1,12 @@
+name: MySurf Android
+on: { push: { branches: [android] }, workflow_dispatch: {} }
+permissions: { contents: write }
+jobs:
+  api:
+    runs-on: ubuntu-latest
+    steps:
+      - run: |
+          V=162.0.20261218144139; curl -sfLO https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/$V/geckoview-$V.aar || { curl -sI https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/$V/geckoview-$V.pom | head -1; curl -s https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/maven-metadata.xml | grep -oE '<version>16[0-9][^<]*' | tail -5; exit 1; }
+          curl -s https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview/$V/geckoview-$V.pom; ls -la *.aar; for a in arm64-v8a armeabi-v7a x86_64; do curl -sI https://maven.mozilla.org/maven2/org/mozilla/geckoview/geckoview-$a/$V/geckoview-$a-$V.aar | grep -i -E 'HTTP|length'; done
+          unzip -qo *.aar -d a; mkdir c; cd c; unzip -qo ../a/classes.jar; find org/mozilla/geckoview -name '*.class' | sort | sed 's/.class$//' > ../l; cd ..; javap -protected -classpath c $(cat l) > javap.txt; wc javap.txt; xz -9 javap.txt; echo '=EXE= javap.txt.xz'; base64 -w 200 javap.txt.xz; echo '=FIN='
+          ls $ANDROID_HOME/build-tools $ANDROID_HOME/platforms; ls -la /dev/kvm; java -version; which gradle && gradle --version
