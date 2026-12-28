@@ -1,0 +1,20 @@
+plugins { id("com.android.application") }
+val gecko = "162.0.20261218144139"
+android {
+    namespace = "fr.foxcyan.mysurf"
+    compileSdk = 37
+    defaultConfig { applicationId = "fr.foxcyan.mysurf"; minSdk = 26; targetSdk = 36; versionCode = 100; versionName = "1.0.0" }
+    buildFeatures { buildConfig = true }
+    splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = false } }
+    buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
+    packaging { jniLibs { useLegacyPackaging = true } }
+    androidResources { noCompress += listOf("bin", "ja"); localeFilters += listOf("fr", "en") }
+    lint { checkReleaseBuilds = false; abortOnError = false }
+    compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
+}
+dependencies {
+    implementation("org.mozilla.geckoview:geckoview:$gecko")
+    implementation("androidx.core:core:1.19.1")
+    implementation("androidx.recyclerview:recyclerview:1.4.0")
+    implementation("androidx.swiperefreshlayout:swiperefreshlayout:1.1.0")
+}

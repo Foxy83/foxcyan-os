@@ -1,0 +1,24 @@
+<!doctype html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<meta name="color-scheme" content="dark">
+<meta name="theme-color" content="#02080b">
+<title>Le renard et le berger</title>
+<meta name="description" content="Saute les chiens, saute le berger, et bats le score de tes amis.">
+<link rel="icon" href="icone.png">
+<link rel="stylesheet" href="jeu.css">
+</head>
+<body>
+<main>
+  <header><a id="ret" href="/"><img src="icone.png" alt="">MySurf</a><h1>Le renard et le berger</h1><button type="button" id="son" aria-pressed="true">Son activé</button></header>
+  <div class="ecran"><canvas id="jeu" tabindex="0" role="img" aria-label="Jeu : un renard qui court. Espace pour sauter."></canvas>
+    <div id="msg"><b id="t">Saute !</b><p id="p"><span class="tact">Touche l’écran.</span><span class="clav">Espace ou clic.</span> Un appui court passe un chien, un appui long passe le berger.</p><div id="b"><button type="button" id="go">Jouer</button><button type="button" id="part" hidden>Partager sur MySocial</button></div></div></div>
+  <footer><span id="rec"></span><span id="etat" role="status"></span></footer>
+</main>
+<script src="pont.js"></script>
+<script src="renard.js"></script>
+<script src="jeu.js"></script>
+</body>
+</html>

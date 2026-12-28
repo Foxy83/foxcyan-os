@@ -1,0 +1,8 @@
+<resources>
+  <color name="fond">#030c11</color><color name="icone_fond">#04161c</color>
+  <style name="MySurf" parent="@android:style/Theme.Material.NoActionBar">
+    <item name="android:windowBackground">@color/fond</item><item name="android:colorAccent">#00e5ff</item><item name="android:colorPrimary">#030c11</item><item name="android:colorBackground">#071920</item>
+    <item name="android:statusBarColor">@android:color/transparent</item><item name="android:navigationBarColor">@android:color/transparent</item><item name="android:alertDialogTheme">@style/Boite</item>
+  </style>
+  <style name="Boite" parent="@android:style/Theme.Material.Dialog.Alert"><item name="android:colorAccent">#00e5ff</item><item name="android:background">#00000000</item><item name="android:windowBackground">@drawable/boite</item></style>
+</resources>

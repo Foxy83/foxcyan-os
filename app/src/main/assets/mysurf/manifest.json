@@ -1,0 +1,1 @@
+{"manifest_version":2,"name":"MySurf","version":"1.0.0","browser_specific_settings":{"gecko":{"id":"pont@mysurf.foxcyan.fr"}},"permissions":["nativeMessaging","nativeMessagingFromContent","geckoViewAddons","http://*/*","https://*/*"],"content_scripts":[{"matches":["http://*/*","https://*/*"],"js":["icone.js"],"run_at":"document_idle"}]}
