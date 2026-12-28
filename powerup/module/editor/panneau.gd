@@ -1229,7 +1229,7 @@ func _git_envoie(message: String, force := false) -> void:
 	if not c.ok:
 		_fin(c.message, true)
 		return
-	_note_projet("git_sha", c.sha)
+	_note_projet("git_sha", c.base)
 	_fin("Rien n’a changé depuis le dernier envoi." if c.get("rien", false) else "C’est sur MyGit." + (" Des fichiers modifiés en ligne ont été gardés." if int(c.get("garde", 0)) else ""), false, c.url, "Voir sur MyGit")
 	if v_git:
 		_peins_git()
