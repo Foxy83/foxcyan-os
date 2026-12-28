@@ -114,6 +114,7 @@ class Navigateur : Activity() {
 
     /* ---- affichage ---- */
     fun montre() {
+        if (!::pages.isInitialized) return
         val o = Onglets.actif ?: return; fermeCherche(); o.erreur.let { if (it == 0) erreur.visibility = View.GONE else montreErreur(o) }
         if (o.accueil) { home.visibility = View.VISIBLE; tire.visibility = View.INVISIBLE; o.session?.setActive(false); accueil() }
         else { home.visibility = View.GONE; tire.visibility = View.VISIBLE; val s = o.session(); if (vue.session !== s) { vue.session?.let { a -> vue.releaseSession(); a.setActive(false) }; vue.coverUntilFirstPaint(Theme.t.b0); vue.setSession(s) }; s.setActive(true); Onglets.liste.forEach { x -> x.session?.takeIf { it.isOpen }?.let { Moteur.r.webExtensionController.setTabActive(it, x === o) } } }
@@ -127,7 +128,7 @@ class Navigateur : Activity() {
         else { adresse.text = Adresse.requete(o.url) ?: Adresse.hote(o.url).ifBlank { o.url }; adresse.setTextColor(Theme.BLANC); etatSite.setImageDrawable(when { o.erreur != 0 -> P.d(P.INFO, Theme.GRIS, 18f); !o.sur -> P.d(P.ALERTE, Theme.ROUGE, 18f); else -> P.d(P.BOUCLIER, if (bloques > 0) Theme.t.c else Theme.GRIS, 18f) }); ligne.progress = o.progres; ligne.visibility = if (o.progres in 1..99) View.VISIBLE else View.INVISIBLE }
     }
     fun compte() { val o = Onglets.actif ?: return; if (o.accueil) return; Blocage.demande(JSONObject().put("a", "etat")) { r -> if (Onglets.actif === o) { bloques = r.optInt("n"); dessine() } } }
-    fun photo(o: Onglet?) { if (o == null || o.accueil || o.session == null || vue.session !== o.session || o.erreur != 0) return; runCatching { vue.capturePixels().accept({ b -> if (b != null) range(o, b) }, { }) } }
+    fun photo(o: Onglet?) { if (!::vue.isInitialized || o == null || o.accueil || o.session == null || vue.session !== o.session || o.erreur != 0) return; runCatching { vue.capturePixels().accept({ b -> if (b != null) range(o, b) }, { }) } }
     private fun range(o: Onglet, b: Bitmap) { fond { val l = 400; val h = 520; val k = l.toFloat() / b.width; val r = Bitmap.createBitmap(l, h, Bitmap.Config.RGB_565); Canvas(r).apply { drawColor(Theme.t.b1); scale(k, k); drawBitmap(b, 0f, 0f, android.graphics.Paint(android.graphics.Paint.FILTER_BITMAP_FLAG)) }; o.vignette = r; if (!o.prive) o.fichier.outputStream().use { r.compress(Bitmap.CompressFormat.JPEG, 78, it) } } }
     fun versAccueil() { val o = Onglets.actif ?: return; if (o.accueil) { home.smoothScrollTo(0, 0); return }; photo(o); o.accueil = true; montre(); Onglets.dit() }
     fun recharge() { val o = Onglets.actif ?: return; if (o.accueil) return; if (o.erreur != 0) { o.charge(o.erreurUrl.ifBlank { o.url }); montre() } else o.session?.reload() }
