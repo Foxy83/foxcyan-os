@@ -3,7 +3,7 @@ os.makedirs('vues',exist_ok=True); n=0
 def adb(*a,**k): return subprocess.run(['adb',*a],capture_output=True,**k)
 def sh(c): return adb('shell',c).stdout.decode(errors='replace')
 def photo(nom):
-    global n; n+=1; open('p.png','wb').write(adb('exec-out','screencap','-p').stdout); subprocess.run(['convert','p.png','-resize','540x','-quality','72',f'vues/{n:02d}-{nom}.jpg'])
+    global n; n+=1; open('p.png','wb').write(adb('exec-out','screencap','-p').stdout); subprocess.run(['magick' if __import__('shutil').which('magick') else 'convert','p.png','-resize','540x','-quality','72',f'vues/{n:02d}-{nom}.jpg'])
 def arbre(): sh('uiautomator dump /sdcard/u.xml'); return sh('cat /sdcard/u.xml')
 def va(t,att=1.5,long=False):
     for i in range(3):
