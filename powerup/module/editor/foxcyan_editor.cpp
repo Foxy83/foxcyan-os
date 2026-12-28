@@ -16,6 +16,7 @@
 #include "modules/gdscript/gdscript.h"
 #include "scene/gui/button.h"
 #include "scene/main/window.h"
+#include "servers/display/display_server.h"
 
 String FoxcyanEditor::version_modeles() const {
 	return GODOT_VERSION_FULL_CONFIG;
@@ -198,17 +199,32 @@ void FoxcyanEditor::_bind_methods() {
 	ClassDB::bind_method(D_METHOD("dezippe", "archive", "dossier"), &FoxcyanEditor::dezippe);
 }
 
-void FoxcyanEditorPlugin::_ouvre() {
-	if (!panneau) {
-		panneau = FoxcyanEditor::cree_panneau(false);
-		ERR_FAIL_NULL(panneau);
-		add_child(panneau);
+void FoxcyanEditorPlugin::_cree() {
+	if (panneau) {
+		return;
 	}
+	panneau = FoxcyanEditor::cree_panneau(false);
+	ERR_FAIL_NULL(panneau);
+	panneau->set("bouton", bouton);
+	add_child(panneau);
+	panneau->call("demarre"); // sauvegarde en temps réel, et choix faits dans « Nouveau projet »
+}
+
+void FoxcyanEditorPlugin::_ouvre() {
+	_cree();
+	ERR_FAIL_NULL(panneau);
 	panneau->call("ouvre");
+}
+
+void FoxcyanEditorPlugin::_notification(int p_what) {
+	if (p_what == NOTIFICATION_READY && DisplayServer::get_singleton()->get_name() != "headless") {
+		callable_mp(this, &FoxcyanEditorPlugin::_cree).call_deferred();
+	}
 }
 
 FoxcyanEditorPlugin::FoxcyanEditorPlugin() {
 	Button *b = memnew(Button);
+	bouton = b;
 	b->set_text("Foxcyan");
 	b->set_theme_type_variation("FlatButton");
 	b->set_tooltip_text(String::utf8("Ranger ce projet dans MyCloud ou publier ton jeu sur PowerUp"));

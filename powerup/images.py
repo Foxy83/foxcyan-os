@@ -1,4 +1,4 @@
-"""Images de MyEngine, tirées du logo (dessin.py). Usage : images.py <dossier de dessin.py>"""
+"""Images de PowerEngine, tirées du logo (dessin.py). Usage : images.py <dossier de dessin.py>"""
 import sys,io,cairosvg,numpy as np
 from PIL import Image
 from pathlib import Path
@@ -19,4 +19,4 @@ W('splash',d.svg(g['plein'],800,600,90))
 png('splash','splash',800); png('icone','app_icon',128); l=[]
 for n in(16,24,32,48,64,128,256):
     b=io.BytesIO(cairosvg.svg2png(url=str(D/('petite.svg' if n<40 else 'icone.svg')),output_width=n)); l.append(Image.open(b).convert('RGBA'))
-l[-1].save(D/'myengine.ico',sizes=[i.size for i in l],append_images=l[:-1])
+l[-1].save(D/'powerengine.ico',sizes=[i.size for i in l],append_images=l[:-1])

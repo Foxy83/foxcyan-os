@@ -1,4 +1,4 @@
-name: MyEngine
+name: PowerEngine
 on:
   push: { branches: [moteur] }
 env: { SOURCE: 4.8-stable }

@@ -1,8 +1,9 @@
 @tool
 extends Window
-## Panneau Foxcyan de MyEngine : connexion au Foxcyan ID, projets rangés dans MyCloud, publication sur PowerUp.
+## Panneau Foxcyan de PowerEngine : connexion au Foxcyan ID, projets rangés dans MyCloud, code sur MyGit, publication sur PowerUp.
 
 const SITE := "https://powerup.foxcyan.fr"
+const MYGIT := "https://git.foxcyan.fr"
 const GENRES := [["arcade", "Arcade"], ["platformer", "Plateformes"], ["rpg", "RPG"], ["action", "Action"], ["aventure", "Aventure"], ["puzzle", "Réflexion"], ["course", "Course"], ["strategie", "Stratégie"], ["simulation", "Simulation"], ["horreur", "Horreur"], ["autre", "Autre"]]
 const VISIBILITES := [["public", "Tout le monde"], ["unlisted", "Ceux qui ont le lien"], ["private", "Moi seulement"]]
 const IGNORE := [".godot", ".git", ".import", ".foxcyan"]
@@ -11,6 +12,19 @@ var ed: RefCounted
 var gestionnaire := false
 
 var site := SITE
+var mygit := MYGIT
+var bouton: Button
+var c_direct: CheckButton
+var l_direct: Label
+var v_git: VBoxContainer
+var git_champs := {}
+var envoi_direct := false
+var vus := {}
+var empreintes := {}
+var envoyes := {}
+var conflit := false
+var lance := false
+var dernier_mot := ""
 var reglages := ConfigFile.new()
 var jeton := ""
 var moi := {}
@@ -53,6 +67,16 @@ func ouvre() -> void:
 	popup_centered(Vector2i(Vector2(760, 640) * ed.echelle()))
 	if not occupe:
 		_rafraichit()
+
+
+func _lis_reglages() -> void:
+	if lance:
+		return
+	lance = true
+	site = OS.get_environment("POWERUP_SITE") if OS.get_environment("POWERUP_SITE") else SITE
+	mygit = OS.get_environment("MYGIT_SITE") if OS.get_environment("MYGIT_SITE") else MYGIT
+	reglages.load(_fichier_reglages())
+	jeton = reglages.get_value("compte", "jeton", "")
 
 
 # ---------------------------------------------------------------- interface
@@ -110,10 +134,8 @@ func _marge(n: int, dedans: Control) -> MarginContainer:
 
 func _construit() -> void:
 	auto_translate_mode = Node.AUTO_TRANSLATE_MODE_DISABLED
+	_lis_reglages()
 	min_size = Vector2i(Vector2(620, 520) * ed.echelle())
-	site = OS.get_environment("POWERUP_SITE") if OS.get_environment("POWERUP_SITE") else SITE
-	reglages.load(_fichier_reglages())
-	jeton = reglages.get_value("compte", "jeton", "")
 
 	var fond := Panel.new()
 	fond.set_anchors_preset(Control.PRESET_FULL_RECT)
@@ -146,6 +168,7 @@ func _construit() -> void:
 		var v := _marge(16, _vue_publie())
 		v.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		d.add_child(v)
+		onglets.add_child(_nomme(_marge(16, _vue_git()), "MyGit"))
 		onglets.add_child(_nomme(d, "Publier sur PowerUp"))
 	else:
 		onglets.tabs_visible = false
@@ -184,7 +207,7 @@ func _vue_connexion() -> Control:
 	var t := _taille(_texte("Tes jeux avec ton Foxcyan ID"), 22)
 	t.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(t)
-	var p := _texte("Range tes projets dans MyCloud, retrouve-les sur tous tes ordinateurs et publie tes jeux sur PowerUp.\nC’est gratuit, sans pub, et le studio marche aussi sans compte.", 0, "a9c8d1")
+	var p := _texte("Range tes projets dans MyCloud, retrouve-les sur tous tes ordinateurs et publie tes jeux sur PowerUp.\nC’est gratuit, sans pub, et PowerEngine marche aussi sans compte.", 0, "a9c8d1")
 	p.horizontal_alignment = HORIZONTAL_ALIGNMENT_CENTER
 	v.add_child(p)
 	var b := _bouton("Se connecter", _connecte, true)
@@ -217,12 +240,22 @@ func _vue_drive() -> Control:
 	var v := _colonne()
 	if not gestionnaire:
 		var h := HBoxContainer.new()
-		var p := _texte("Range « %s » dans MyCloud. L’ancienne version reste dans l’historique du fichier." % _nom_projet(), 0, "a9c8d1")
+		var p := _texte("Ou range une copie complète de « %s », quand tu veux." % _nom_projet(), 0, "a9c8d1")
 		p.size_flags_horizontal = Control.SIZE_EXPAND_FILL
 		h.add_child(p)
-		var b := _bouton("Ranger ce projet", _range, true)
+		var b := _bouton("Ranger une copie", _range)
 		b.size_flags_vertical = Control.SIZE_SHRINK_CENTER
 		h.add_child(b)
+		c_direct = CheckButton.new()
+		c_direct.text = "Sauvegarder en temps réel dans MyCloud"
+		c_direct.button_pressed = bool(_projet("direct", false))
+		c_direct.toggled.connect(_direct_change)
+		v.add_child(c_direct)
+		l_direct = _texte("", 0, "8fb0bb")
+		v.add_child(l_direct)
+		l_direct.text = dernier_mot if dernier_mot else "Chaque fichier que tu enregistres part tout seul. Tes anciennes versions restent dans l’historique de MyCloud."
+		var sep := HSeparator.new()
+		v.add_child(sep)
 		v.add_child(h)
 		v.add_child(HSeparator.new())
 	v.add_child(_taille(_texte("Tes projets dans MyCloud"), 16))
@@ -322,6 +355,8 @@ func _montre(quoi: String) -> void:
 
 ## Affiche ce qui se passe. avance < 0 : pas de barre.
 func _dit(t: String, avance := -1.0, erreur := false, lien := "", bouton := "Ouvrir") -> void:
+	if vues.is_empty(): # la fenêtre n’a jamais été ouverte
+		return
 	etat.text = t
 	etat.add_theme_color_override("font_color", Color("ff9aa8" if erreur else "d6f1f8"))
 	barre.visible = avance >= 0.0
@@ -374,44 +409,51 @@ func _garde_reglages() -> void:
 		FileAccess.set_unix_permissions(_fichier_reglages(), FileAccess.UNIX_READ_OWNER | FileAccess.UNIX_WRITE_OWNER)
 
 
-func _entetes() -> PackedStringArray:
+func _entetes(git := false) -> PackedStringArray:
+	if git:
+		return PackedStringArray(["X-MyBuild: PowerEngine", "Content-Type: application/json", "X-MyBuild-Jeton: " + str(reglages.get_value("compte", "git_jeton", ""))])
 	var e := PackedStringArray(["X-PowerUp-Studio: 1", "Content-Type: application/json"])
 	if jeton:
 		e.append("X-PowerUp-Jeton: " + jeton)
 	return e
 
 
-func _rend(code: int, corps: String) -> Dictionary:
+func _rend(code: int, corps: String, git := false) -> Dictionary:
 	var r: Variant = JSON.parse_string(corps) if corps.begins_with("{") else null
 	if typeof(r) != TYPE_DICTIONARY:
 		return {"ok": false, "message": "PowerUp ne répond pas. Vérifie ta connexion, puis réessaie."}
 	if code == 401 and r.get("quoi") == "delie":
-		_oublie()
+		if git:
+			reglages.set_value("compte", "git_jeton", "")
+			_garde_reglages()
+		else:
+			_oublie()
 	return r
 
 
-func _demande(a: String, corps := {}) -> Dictionary:
+func _demande(a: String, corps := {}, git := false) -> Dictionary:
 	var h := HTTPRequest.new()
-	h.timeout = 60.0
+	h.timeout = 120.0
 	add_child(h)
-	var r := {"ok": false, "message": "PowerUp ne répond pas. Vérifie ta connexion, puis réessaie."}
-	if h.request(site + "/studio.php?a=" + a, _entetes(), HTTPClient.METHOD_POST, JSON.stringify(corps)) == OK:
+	var r := {"ok": false, "message": "%s ne répond pas. Vérifie ta connexion, puis réessaie." % ("MyGit" if git else "PowerUp")}
+	if h.request((mygit + "/appli.php?a=" if git else site + "/studio.php?a=") + a, _entetes(git), HTTPClient.METHOD_POST, JSON.stringify(corps)) == OK:
 		var x: Array = await h.request_completed
 		if x[0] == HTTPRequest.RESULT_SUCCESS:
-			r = _rend(x[1], (x[3] as PackedByteArray).get_string_from_utf8())
+			r = _rend(x[1], (x[3] as PackedByteArray).get_string_from_utf8(), git)
 	h.queue_free()
 	return r
 
 
 ## Envoie un fichier par morceaux, sans le charger en entier en mémoire.
-func _envoie(suite: String, chemin: String, quoi: String, de := 0.0, a := 1.0) -> Dictionary:
+func _envoie(suite: String, chemin: String, quoi: String, de := 0.0, a := 1.0, git := false, muet := false) -> Dictionary:
 	var rate := {"ok": false, "message": "L’envoi a été coupé. Vérifie ta connexion, puis réessaie."}
 	var f := FileAccess.open(chemin, FileAccess.READ)
 	if not f:
 		return {"ok": false, "message": "Impossible de lire le fichier à envoyer."}
 	var total := f.get_length()
-	var sur := site.begins_with("https://")
-	var hote := site.get_slice("://", 1).get_slice("/", 0)
+	var adresse := mygit if git else site
+	var sur := adresse.begins_with("https://")
+	var hote := adresse.get_slice("://", 1).get_slice("/", 0)
 	var c := HTTPClient.new()
 	if c.connect_to_host(hote.get_slice(":", 0), int(hote.get_slice(":", 1)) if ":" in hote else (443 if sur else 80), TLSOptions.client() if sur else null) != OK:
 		return rate
@@ -420,10 +462,10 @@ func _envoie(suite: String, chemin: String, quoi: String, de := 0.0, a := 1.0) -
 		await get_tree().process_frame
 	if c.get_status() != HTTPClient.STATUS_CONNECTED:
 		return rate
-	var e := _entetes()
+	var e := _entetes(git)
 	e[1] = "Content-Type: application/octet-stream"
 	e.append("Content-Length: %d" % total)
-	if c.request_raw(HTTPClient.METHOD_PUT, "/studio.php?a=" + suite, e, PackedByteArray()) != OK:
+	if c.request_raw(HTTPClient.METHOD_PUT, ("/appli.php?a=" if git else "/studio.php?a=") + suite, e, PackedByteArray()) != OK:
 		return rate
 	c.poll() # l'en-tête part d'abord, le fichier ensuite
 	var k := c.get_connection()
@@ -446,9 +488,11 @@ func _envoie(suite: String, chemin: String, quoi: String, de := 0.0, a := 1.0) -
 		if arrete:
 			c.close()
 			return {"ok": false, "message": "Arrêté."}
-		_dit("%s : %s sur %s" % [quoi, _poids(fait), _poids(total)], de + (a - de) * float(fait) / total)
+		if not muet:
+			_dit("%s : %s sur %s" % [quoi, _poids(fait), _poids(total)], de + (a - de) * float(fait) / maxi(total, 1))
 		await get_tree().process_frame
-	_dit(quoi + " : vérification…", a)
+	if not muet:
+		_dit(quoi + " : vérification…", a)
 	var limite := Time.get_ticks_msec() + 180000
 	c.poll()
 	while c.get_status() == HTTPClient.STATUS_REQUESTING:
@@ -461,7 +505,7 @@ func _envoie(suite: String, chemin: String, quoi: String, de := 0.0, a := 1.0) -
 		c.poll()
 		corps.append_array(c.read_response_body_chunk())
 		await get_tree().process_frame
-	return _rend(c.get_response_code(), corps.get_string_from_utf8())
+	return _rend(c.get_response_code(), corps.get_string_from_utf8(), git)
 
 
 ## Reçoit un fichier directement sur le disque.
@@ -543,6 +587,8 @@ func _connecte() -> void:
 			reglages.set_value("compte", "jeton", jeton)
 			_garde_reglages()
 			grab_focus()
+			if not gestionnaire:
+				_suit_projet()
 			_rafraichit()
 			return
 		if x.get("quoi") == "expire":
@@ -590,7 +636,7 @@ func _charge_projets() -> void:
 	liste.clear()
 	for p in projets:
 		var d := Time.get_datetime_dict_from_unix_time(Time.get_unix_time_from_datetime_string(p.date) + Time.get_time_zone_from_system().bias * 60)
-		liste.add_item("%s   ·   %02d/%02d/%d à %02d:%02d   ·   %s" % [p.nom, d.day, d.month, d.year, d.hour, d.minute, _poids(int(p.taille))])
+		liste.add_item("%s%s   ·   %02d/%02d/%d à %02d:%02d   ·   %s" % [p.nom, " (en temps réel)" if p.get("direct", false) else "", d.day, d.month, d.year, d.hour, d.minute, _poids(int(p.taille))])
 	liste.visible = not projets.is_empty()
 	l_vide.visible = projets.is_empty()
 	b_ouvre.visible = liste.visible
@@ -637,14 +683,14 @@ func _ouvre_projet() -> void:
 		return
 	var p: Dictionary = projets[s[0]]
 	var z: String = ed.dossier_cache().path_join("ouvre.powerup.zip")
-	var e := await _recoit(site + "/studio.php?a=prends", {"id": p.id}, z, "Téléchargement", int(p.taille))
+	var e := await _recoit(site + "/studio.php?a=prends", {"id": p.id, "direct": p.get("direct", false)}, z, "Téléchargement", int(p.taille))
 	if e:
 		_fin(e, true)
 		return
 	var racine := OS.get_system_dir(OS.SYSTEM_DIR_DOCUMENTS)
 	if not racine:
 		racine = OS.get_environment("USERPROFILE") if OS.get_name() == "Windows" else OS.get_environment("HOME")
-	racine = racine.path_join("PowerUp")
+	racine = racine.path_join("PowerEngine")
 	var nom := str(p.nom).validate_filename()
 	var dossier := racine.path_join(nom)
 	var n := 2
@@ -658,6 +704,13 @@ func _ouvre_projet() -> void:
 	if err != OK or not FileAccess.file_exists(dossier.path_join("project.godot")):
 		_fin("Ce projet n’a pas pu être ouvert : le fichier est abîmé ou le disque est plein.", true)
 		return
+	if p.get("direct", false): # il reprend la sauvegarde en temps réel là où elle en est
+		DirAccess.make_dir_absolute(dossier.path_join(".foxcyan"))
+		var c := ConfigFile.new()
+		c.set_value("projet", "direct", true)
+		c.set_value("projet", "direct_id", int(p.id))
+		c.set_value("projet", "direct_rev", int(p.rev))
+		c.save(dossier.path_join(".foxcyan/nouveau.cfg"))
 	OS.create_instance(["--editor", "--path", dossier])
 	_fin("« %s » s’ouvre dans une nouvelle fenêtre. Il est dans %s." % [p.nom, dossier], false, dossier, "Voir le dossier")
 
@@ -742,7 +795,7 @@ func _modeles(cibles: Array) -> String:
 				if not r.ok:
 					return r.message
 				if r.get("version") != ed.version_modeles():
-					return "Une nouvelle version de MyEngine est sortie. Installe-la depuis engine.foxcyan.fr, puis recommence."
+					return "Une nouvelle version de PowerEngine est sortie. Installe-la depuis engine.foxcyan.fr, puis recommence."
 			for f in r.fichiers.get(c, []):
 				manque[f.nom] = f
 	DirAccess.make_dir_recursive_absolute(ou)
@@ -864,3 +917,333 @@ func _publie() -> void:
 	_garde_reglages()
 	_fin("« %s » est en ligne." % titre, false, r3.url, "Voir la page du jeu")
 	_charge_jeux()
+
+
+# ---------------------------------------------------------------- ce projet : temps réel et MyGit
+
+func _projet(cle: String, defaut: Variant) -> Variant:
+	return reglages.get_value(_cle_projet(), cle, defaut)
+
+
+func _note_projet(cle: String, v: Variant) -> void:
+	reglages.set_value(_cle_projet(), cle, v)
+	_garde_reglages()
+
+
+func _racine() -> String:
+	return ProjectSettings.globalize_path("res://").trim_suffix("/")
+
+
+## Appelé à l'ouverture d'un projet : reprend les choix faits dans la fenêtre « Nouveau projet ».
+func demarre() -> void:
+	_lis_reglages()
+	var n := _racine().path_join(".foxcyan/nouveau.cfg")
+	if FileAccess.file_exists(n):
+		var c := ConfigFile.new()
+		if c.load(n) == OK:
+			for k in c.get_section_keys("projet") if c.has_section("projet") else []:
+				reglages.set_value(_cle_projet(), k, c.get_value("projet", k))
+			_garde_reglages()
+		DirAccess.remove_absolute(n)
+		DirAccess.remove_absolute(_racine().path_join(".foxcyan"))
+	var t := Timer.new()
+	t.wait_time = 4.0
+	t.timeout.connect(_direct_tour)
+	add_child(t)
+	t.start()
+	if not _projet("direct", false) and not _projet("git", ""):
+		return
+	if jeton:
+		_suit_projet()
+	elif _projet("direct", false) or not _projet("git_id", 0):
+		_direct_dit("")
+		ouvre()
+		_dit("Connecte ton Foxcyan ID : la sauvegarde de ce projet commence juste après.")
+
+
+func _suit_projet() -> void:
+	if _projet("git", "") and not _projet("git_id", 0):
+		await get_tree().create_timer(3.0).timeout # laisse le projet finir de s'ouvrir
+		await _git_envoie("Premier envoi")
+
+
+func _direct_dit(t: String, erreur := false) -> void:
+	if t:
+		dernier_mot = t
+	if l_direct:
+		l_direct.text = t if t else l_direct.text
+		l_direct.add_theme_color_override("font_color", Color("ff9aa8" if erreur else "8fb0bb"))
+	if bouton:
+		var a := "Foxcyan"
+		if _projet("direct", false):
+			a = "MyCloud : en attente" if erreur else ("MyCloud : envoi…" if envoi_direct else ("MyCloud : à jour" if not envoyes.is_empty() else "MyCloud"))
+		bouton.text = a
+		bouton.tooltip_text = t if t and _projet("direct", false) else "Tes projets dans MyCloud et MyGit, et la publication sur PowerUp"
+
+
+func _direct_change(oui: bool) -> void:
+	_note_projet("direct", oui)
+	conflit = false
+	vus = {}
+	envoyes = {}
+	_direct_dit("La sauvegarde démarre…" if oui else "La sauvegarde en temps réel est coupée. Ce qui est déjà dans MyCloud y reste.")
+
+
+## Date et taille de chaque fichier. Tourne à part, pour ne jamais ralentir l'éditeur.
+func _regarde(racine: String, r: Dictionary) -> void:
+	var f := {}
+	_parcourt(racine, "", f)
+	for p in f:
+		var x := FileAccess.open(f[p], FileAccess.READ)
+		if x:
+			r[p] = [FileAccess.get_modified_time(f[p]), x.get_length()]
+
+
+func _empreinte_tous(racine: String, l: Array, r: Dictionary) -> void:
+	for p in l:
+		r[p] = FileAccess.get_sha256(racine.path_join(p))
+
+
+func _attends(f: Callable) -> void:
+	var t := WorkerThreadPool.add_task(f)
+	while not WorkerThreadPool.is_task_completed(t):
+		await get_tree().process_frame
+	WorkerThreadPool.wait_for_task_completion(t)
+
+
+func _direct_tour() -> void:
+	if envoi_direct or conflit or occupe or not jeton or not _projet("direct", false):
+		return
+	envoi_direct = true
+	var ici := {}
+	await _attends(_regarde.bind(_racine(), ici))
+	if ici == vus and ici != envoyes and not ici.is_empty(): # plus rien ne bouge depuis un tour : on peut envoyer
+		await _direct_envoie(ici, false)
+	vus = ici
+	envoi_direct = false
+	if ici == envoyes:
+		_direct_dit("")
+
+
+func _direct_envoie(ici: Dictionary, force: bool) -> void:
+	_direct_dit("Envoi des changements…")
+	var refaire := []
+	for p in ici:
+		if not empreintes.has(p) or empreintes[p][0] != ici[p]:
+			refaire.append(p)
+	var h := {}
+	await _attends(_empreinte_tous.bind(_racine(), refaire, h))
+	for p in h:
+		empreintes[p] = [ici[p], h[p]]
+	var l := []
+	for p in ici:
+		if empreintes[p][1]:
+			l.append({"p": p, "sha": empreintes[p][1]})
+	var r := await _demande("direct_debut", {"nom": _nom_projet(), "projet": _projet("direct_id", 0), "rev": _projet("direct_rev", 0), "force": force, "fichiers": l})
+	if not r.ok:
+		_direct_dit(r.message, true)
+		return
+	if r.get("conflit", false):
+		conflit = true
+		_direct_dit("Ce projet a changé sur un autre ordinateur. Choisis la version à garder.", true)
+		_demande_version(r)
+		return
+	_note_projet("direct_id", int(r.projet))
+	var n := 0
+	for p in r.manque:
+		n += 1
+		_direct_dit("Envoi : %d sur %d" % [n, r.manque.size()])
+		var x := await _envoie("direct_fichier&projet=%d&sha=%s&p=%s" % [int(r.projet), empreintes[p][1], str(p).uri_encode()], _racine().path_join(p), "", 0.0, 1.0, false, true)
+		if not x.ok:
+			empreintes.erase(p)
+			_direct_dit(x.message, true)
+			return
+	var c := []
+	for x in l:
+		c.append(x.p)
+	var f := await _demande("direct_fin", {"projet": r.projet, "chemins": c})
+	if not f.ok:
+		_direct_dit(f.message, true)
+		return
+	_note_projet("direct_rev", int(f.rev))
+	envoyes = ici
+	envoi_direct = false
+	var t := Time.get_time_dict_from_system()
+	_direct_dit("Tout est dans MyCloud, à %02d:%02d." % [t.hour, t.minute])
+
+
+func _demande_version(r: Dictionary) -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Deux versions de ce projet"
+	d.dialog_text = "« %s » a changé dans MyCloud depuis un autre ordinateur.\n\nGarder la version ouverte ici ? L’autre reste dans l’historique de MyCloud.\nPour prendre l’autre, ferme cette fenêtre puis ouvre le projet depuis la liste MyCloud." % _nom_projet()
+	d.ok_button_text = "Garder celle d’ici"
+	d.cancel_button_text = "Plus tard"
+	add_child(d)
+	d.confirmed.connect(func() -> void:
+		conflit = false
+		envoi_direct = true
+		var ici := {}
+		await _attends(_regarde.bind(_racine(), ici))
+		await _direct_envoie(ici, true)
+		envoi_direct = false)
+	d.visibility_changed.connect(func() -> void:
+		if not d.visible:
+			d.queue_free())
+	if not visible:
+		ouvre()
+	d.popup_centered(Vector2i(Vector2(520, 220) * ed.echelle()))
+
+
+# ---------------------------------------------------------------- MyGit
+
+func _vue_git() -> Control:
+	v_git = _colonne(12)
+	_peins_git()
+	return v_git
+
+
+func _nom_depot(n: String) -> String:
+	var r := ""
+	const AVEC := "àâäáãéèêëíìîïóòôöõúùûüçñÀÂÄÁÉÈÊËÎÏÔÖÙÛÜÇ"
+	const SANS := "aaaaaeeeeiiiiooooouuuucnAAAAEEEEIIOOUUUC"
+	for c in n:
+		var i := AVEC.find(c)
+		if i >= 0:
+			c = SANS[i]
+		r += c if (c >= "a" and c <= "z") or (c >= "A" and c <= "Z") or (c >= "0" and c <= "9") or c in "._-" else "-"
+	while "--" in r:
+		r = r.replace("--", "-")
+	return r.lstrip("-.").rstrip("-.").left(60)
+
+
+func _peins_git() -> void:
+	for c in v_git.get_children():
+		c.queue_free()
+	git_champs = {}
+	if not _projet("git_id", 0):
+		v_git.add_child(_texte("Garde le code de « %s » dans un dépôt MyGit : chaque envoi devient une étape où tu peux revenir." % _nom_projet(), 0, "a9c8d1"))
+		var g := formulaire
+		formulaire = git_champs
+		_champ(v_git, "nom", "Nom du dépôt", LineEdit.new())
+		git_champs.nom.text = str(_projet("git", "")) if _projet("git", "") else _nom_depot(_nom_projet())
+		formulaire = g
+		var k := CheckBox.new()
+		k.text = "Public : tout le monde peut voir le code"
+		k.button_pressed = bool(_projet("git_public", false))
+		git_champs["public"] = k
+		v_git.add_child(k)
+		var b := _bouton("Créer le dépôt", func() -> void:
+			_note_projet("git", git_champs.nom.text.strip_edges())
+			_note_projet("git_public", git_champs.public.button_pressed)
+			_git_envoie("Premier envoi"), true)
+		b.size_flags_horizontal = Control.SIZE_SHRINK_END
+		v_git.add_child(b)
+		return
+	var h := HBoxContainer.new()
+	var t := _texte("Dépôt : " + str(_projet("git", "")), 0, "a9c8d1")
+	t.size_flags_horizontal = Control.SIZE_EXPAND_FILL
+	h.add_child(t)
+	h.add_child(_bouton("Voir sur MyGit", func() -> void: OS.shell_open(str(_projet("git_url", mygit)))))
+	v_git.add_child(h)
+	var g2 := formulaire
+	formulaire = git_champs
+	_champ(v_git, "message", "Qu’est-ce qui change ?", LineEdit.new())
+	formulaire = g2
+	git_champs.message.placeholder_text = "Nouveau niveau, saut corrigé…"
+	git_champs.message.text_submitted.connect(func(x: String) -> void: _git_envoie(x))
+	var b2 := _bouton("Envoyer sur MyGit", func() -> void: _git_envoie(git_champs.message.text), true)
+	b2.size_flags_horizontal = Control.SIZE_SHRINK_END
+	v_git.add_child(b2)
+
+
+func _sha_git(racine: String, l: Array, r: Dictionary) -> void:
+	for p in l:
+		var f := FileAccess.open(racine.path_join(p), FileAccess.READ)
+		if not f:
+			continue
+		var c := HashingContext.new()
+		c.start(HashingContext.HASH_SHA1)
+		var tete := ("blob %d" % f.get_length()).to_ascii_buffer()
+		tete.append(0)
+		c.update(tete)
+		var n := f.get_length()
+		while f.get_position() < n:
+			c.update(f.get_buffer(1048576))
+		r[p] = [c.finish().hex_encode(), n]
+
+
+func _git_envoie(message: String, force := false) -> void:
+	if not jeton:
+		ouvre()
+		return
+	if not _debut():
+		return
+	EditorInterface.save_all_scenes()
+	_dit("Lecture du projet…", 0.0)
+	if not reglages.get_value("compte", "git_jeton", ""):
+		var j := await _demande("git_jeton")
+		if not j.ok:
+			_fin(j.message, true)
+			return
+		reglages.set_value("compte", "git_jeton", j.jeton)
+		_garde_reglages()
+	var f := {}
+	_parcourt(_racine(), "", f)
+	var h := {}
+	await _attends(_sha_git.bind(_racine(), f.keys(), h))
+	var l := []
+	var ou := {}
+	for p in h:
+		if h[p][1] > 95 * 1048576:
+			_fin("« %s » dépasse 95 Mo, le maximum sur MyGit. Sors ce fichier du projet, ou garde-le seulement dans MyCloud." % p, true)
+			return
+		l.append({"p": p, "sha": h[p][0]})
+		ou[h[p][0]] = f[p]
+	var corps := {"depot_id": _projet("git_id", 0), "nom": _projet("git", ""), "titre": _nom_projet(), "public": _projet("git_public", false), "base": _projet("git_sha", ""), "fichiers": l}
+	var r := await _demande("code_debut", corps, true)
+	if not r.ok:
+		_fin(r.message, true)
+		if v_git and visible:
+			_peins_git()
+		elif not _projet("git_id", 0):
+			ouvre()
+			_dit(r.message, -1.0, true)
+		return
+	_note_projet("git_id", int(r.depot_id))
+	_note_projet("git", str(r.depot).get_file())
+	_note_projet("git_url", r.url)
+	if not r.conflits.is_empty() and not force:
+		_fin("Changé ici et sur MyGit : " + ", ".join(PackedStringArray(r.conflits)), true)
+		_git_conflit(message, r.conflits)
+		return
+	for i in r.manque.size():
+		var s: String = r.manque[i]
+		var x := await _envoie("code_blob&depot_id=%d&sha=%s" % [int(r.depot_id), s], ou[s], "Envoi sur MyGit", float(i) / r.manque.size(), float(i + 1) / r.manque.size(), true)
+		if not x.ok:
+			_fin(x.message, true)
+			return
+	corps.depot_id = r.depot_id
+	corps["message"] = message
+	corps["force"] = force
+	var c := await _demande("code_commit", corps, true)
+	if not c.ok:
+		_fin(c.message, true)
+		return
+	_note_projet("git_sha", c.sha)
+	_fin("Rien n’a changé depuis le dernier envoi." if c.get("rien", false) else "C’est sur MyGit." + (" Des fichiers modifiés en ligne ont été gardés." if int(c.get("garde", 0)) else ""), false, c.url, "Voir sur MyGit")
+	if v_git:
+		_peins_git()
+
+
+func _git_conflit(message: String, l: Array) -> void:
+	var d := ConfirmationDialog.new()
+	d.title = "Changé des deux côtés"
+	d.dialog_text = "Ces fichiers ont changé ici et sur MyGit :\n\n%s\n\nEnvoyer la version d’ici ? L’autre reste dans l’historique du dépôt." % "\n".join(PackedStringArray(l))
+	d.ok_button_text = "Envoyer celle d’ici"
+	d.cancel_button_text = "Annuler"
+	add_child(d)
+	d.confirmed.connect(func() -> void: _git_envoie(message, true))
+	d.visibility_changed.connect(func() -> void:
+		if not d.visible:
+			d.queue_free())
+	d.popup_centered()

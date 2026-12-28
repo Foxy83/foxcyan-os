@@ -1,4 +1,4 @@
-"""Logos MyEngine et MyApps : le renard des logos Foxcyan, un nouvel objet au milieu, le nom dessous."""
+"""Logos PowerEngine et MyApps : le renard des logos Foxcyan, un nouvel objet au milieu, le nom dessous."""
 import numpy as np, subprocess, re, cairosvg, io
 from PIL import Image,ImageDraw,ImageFont,ImageFilter
 from scipy import ndimage as nd
@@ -34,7 +34,7 @@ def svg(m,w,h,mx=0,c='#00e5ff',fond=''):
     return f'<svg xmlns="http://www.w3.org/2000/svg" width="{w}" height="{h}" viewBox="0 0 {w} {h}">{fond}<g transform="translate({tx:.3f} {ty:.3f}) scale({k:.6f})"><path transform="translate(0 {m.shape[0]}) scale(.1 -.1)" fill="{c}" d="{trace(m)}"/></g></svg>'
 def tuile(s): return f'<defs><linearGradient id="f" x1="0" y1="0" x2="0" y2="1"><stop offset="0" stop-color="#103039"/><stop offset="1" stop-color="#050d12"/></linearGradient></defs><rect x="{s*.03}" y="{s*.03}" width="{s*.94}" height="{s*.94}" rx="{s*.24}" fill="url(#f)" stroke="#00e5ff" stroke-opacity=".7" stroke-width="{s*.022}"/>'
 G={}
-for t,o,id in(('MyEngine',E,'engine'),('MyApps',A,'apps'),('Arcade',M,'arcade'),('Stash',K,'stock'),('MyWork',B,'work')):
+for t,o,id in(('PowerEngine',E,'engine'),('MyApps',A,'apps'),('Arcade',M,'arcade'),('Stash',K,'stock'),('MyWork',B,'work')):
     s=fox|o; N=nom(t,1330 if id=='engine' else 1080); L=max(W,N.shape[1])+40; full=np.zeros((1090+N.shape[0]+20,L),bool); ox=(L-W)//2+20; full[:1070,ox-0:ox+W][:,:]=s[:1070,:full[:,ox:ox+W].shape[1]]; nx=(L-N.shape[1])//2
     hh=min(N.shape[0],full.shape[0]-1062); full[1062:1062+hh,nx:nx+N.shape[1]]|=N[:hh]; mot=np.pad(N,8)
     G[id]=dict(plein=full,signe=s,mot=mot,objet=o)

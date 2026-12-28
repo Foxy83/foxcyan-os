@@ -3,6 +3,7 @@
 #include "core/object/ref_counted.h"
 #include "editor/plugins/editor_plugin.h"
 
+class Button;
 class Window;
 
 /** Ce que le panneau Foxcyan ne peut pas faire seul : exporter le projet, fabriquer et ouvrir des archives. */
@@ -29,7 +30,12 @@ class FoxcyanEditorPlugin : public EditorPlugin {
 	GDCLASS(FoxcyanEditorPlugin, EditorPlugin);
 
 	Window *panneau = nullptr;
+	Button *bouton = nullptr;
+	void _cree();
 	void _ouvre();
+
+protected:
+	void _notification(int p_what);
 
 public:
 	virtual String get_plugin_name() const override { return "Foxcyan"; }
