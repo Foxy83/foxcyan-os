@@ -1,2 +1,2 @@
 def aller(u,att=9): sh(f"am start -a android.intent.action.VIEW -d '{u}' fr.foxcyan.mysurf"); time.sleep(att)
-aller('https://www.google.com/search?q=renard',14); photo('google'); sh('input swipe 500 1800 500 600 250'); time.sleep(2); photo('google2'); va('renard',2); ecris('meteo paris'); sh('input keyevent 66'); time.sleep(12); photo('recherche'); aller('https://www.youtube.com/',12); photo('youtube'); journal('sombre')
+aller('https://www.google.com/search?q=renard',30); photo('google'); sh('input swipe 500 1800 500 600 250'); time.sleep(3); photo('google2'); aller('https://www.google.com/search?q=meteo+paris',16); photo('google3'); aller('https://www.youtube.com/',14); photo('youtube'); journal('fin google')
