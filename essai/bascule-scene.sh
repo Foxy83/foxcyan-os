@@ -28,5 +28,5 @@ case "$VERSION" in
   F kde-open /usr/share/wallpapers; sleep 25; P 4-dossier; D U grep -h ^version /var/home/foxy/.local/opt/mysurf/distribution/distribution.ini
   F foxcyanos-maj; sleep 14; P 5-maj; F systemsettings kcm_keyboard; sleep 6; P 5b-clavier; F systemsettings; sleep 5; P 5c-param; G k,alt+f4; G k,alt+f4
   F arcade; sleep 18; P 5d-arcade; G k,alt+f4; U busctl --user call org.kde.krunner /App org.kde.krunner.App query s "mise à jour" >/dev/null; sleep 5; P 5e-recherche; G k,esc
-  D U pkexec /usr/libexec/foxcyanos/maj retour; sleep 20; M; F foxcyanos-maj; sleep 14; P 6-retour; N=60 D sh -c "journalctl -b _UID=1000 --no-pager -o cat | grep -iE 'qml|error|foxcyan' | sort | uniq -c | sort -rn | head -30"; fin ;;
+  D /usr/libexec/foxcyanos/maj retour; sleep 20; M; F foxcyanos-maj; sleep 14; P 6-retour; N=60 D sh -c "journalctl -b _UID=1000 --no-pager -o cat | grep -iE 'qml|error|foxcyan' | sort | uniq -c | sort -rn | head -30"; fin ;;
 esac
