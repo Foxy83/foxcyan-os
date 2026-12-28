@@ -44,7 +44,7 @@ object Moteur {
             .webManifest(true).forceUserScalableEnabled(true).allowInsecureConnections(if (Donnees.b("https", false)) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL).translationsOfferPopup(false).locales(arrayOf("fr-FR", "fr", "en-US")).build()
         r = GeckoRuntime.create(a, s)
         r.setAutocompleteStorageDelegate(Coffre)
-        r.webExtensionController.ensureBuiltIn("resource://android/assets/mysurf/", "pont@mysurf.foxcyan.fr").accept({ x -> ui { pont = x; x?.setMessageDelegate(Pont, "mysurf"); Onglets.liste.forEach { it.brancheIcone() } } }, { Log.w("MySurf", it) })
+        r.webExtensionController.ensureBuiltIn("resource://android/assets/mysurf/", "pont@mysurf.foxcyan.fr").accept({ x -> ui { pont = x; x?.setMessageDelegate(Pont, "mysurf"); if (x != null) r.webExtensionController.setAllowedInPrivateBrowsing(x, true); Onglets.liste.forEach { it.brancheIcone() } } }, { Log.w("MySurf", it) })
         r.webExtensionController.ensureBuiltIn("resource://android/assets/blocage/", "blocage@mysurf.foxcyan.fr").accept({ x -> ui { if (x != null) { x.setMessageDelegate(Blocage, "mysurf"); r.webExtensionController.setAllowedInPrivateBrowsing(x, true) } } }, { Log.w("MySurf", it) })
     }
 }
