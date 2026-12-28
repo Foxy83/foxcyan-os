@@ -32,7 +32,7 @@ export const Ids = {
   },
   change(x) { this.lance(x.chemin); if (this.choix) { this.choix = false; Services.startup.quit(Ci.nsIAppStartup.eAttemptQuit); } },
   async nouveau() { const d = PathUtils.join(dir("DefProfRt"), Services.uuid.generateUUID().toString().slice(1, 9) + ".foxcyan"); await IOUtils.makeDirectory(d); this.change({ chemin: d }); },
-  async retire(x) { // efface de cet ordinateur seulement ; le compte et MyDrive ne changent pas
+  async retire(x) { // efface de cet ordinateur seulement ; le compte et MyCloud ne changent pas
     if (x.ici) throw new Error("Cet espace est ouvert : utilise « Se déconnecter »."); if (ouvert(x.chemin)) throw new Error("Ferme d’abord la fenêtre MySurf de " + x.nom + ".");
     const n = PathUtils.filename(x.chemin); if (PathUtils.parent(x.chemin) !== dir("DefProfRt")) throw new Error("Cet espace n’est pas rangé avec les autres."); await IOUtils.remove(x.chemin, { recursive: true });
     try { await IOUtils.remove(PathUtils.join(dir("DefProfLRt"), n), { recursive: true, ignoreAbsent: true }); } catch (e) {} return this.lis();

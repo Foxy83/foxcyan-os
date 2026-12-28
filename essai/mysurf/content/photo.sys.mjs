@@ -43,7 +43,7 @@ export class PhotoChild extends JSWindowActorChild {
     const lang = /\.css(\?|#|$)/i.test(u) ? "css" : /\.(m?js|json)(\?|#|$)/i.test(u) ? "js" : "html", win = {};
     Services.scriptloader.loadSubScript("chrome://mysurf/content/code-shot.js", { window: win, document: d, Path2D: w.Path2D, localStorage: { getItem: () => Services.prefs.getStringPref("mysurf.photo", ""), setItem: (k, v) => this.sendAsyncMessage("reglage", v) } });
     const octets = b => new Promise((ok, non) => { const f = new w.FileReader(); f.onload = () => ok(f.result); f.onerror = non; f.readAsArrayBuffer(b); });
-    win.FxCodeShot.open({ monaco: { editor: { tokenize: jetons }, languages: { getLanguages: () => LANGUES.map(([id, n]) => ({ id, aliases: [n] })) } }, text: l.slice(0, 400).join("\n"), lang, title: titre.slice(0, 80), tabSize: 4, saveLabel: "Enregistrer dans MyDrive",
+    win.FxCodeShot.open({ monaco: { editor: { tokenize: jetons }, languages: { getLanguages: () => LANGUES.map(([id, n]) => ({ id, aliases: [n] })) } }, text: l.slice(0, 400).join("\n"), lang, title: titre.slice(0, 80), tabSize: 4, saveLabel: "Enregistrer dans MyCloud",
       copy: async b => this.sendQuery("copie", await octets(b)), down: async (b, nom) => this.sendQuery("range", { nom, buf: await octets(b) }).catch(() => this.dit("L’image n’a pas pu être enregistrée.")), save: async (b, nom) => { await this.sendQuery("drive", { nom, buf: await octets(b) }).catch(e => { throw new Error(String(e.message || "").replace(/^Error: /, "") || "Enregistrement impossible."); }); }, toast: x => this.dit(x) });
     if (l.length > 400) this.dit("Code très long : l’image montre les 400 premières lignes. Sélectionne une partie pour la choisir.");
   }

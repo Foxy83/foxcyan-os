@@ -8,7 +8,7 @@ ChromeUtils.defineESModuleGetters(lazy, {
   setTimeout: "resource://gre/modules/Timer.sys.mjs",
   Compte: "chrome://mysurf/content/compte.sys.mjs", Ids: "chrome://mysurf/content/ids.sys.mjs", Coffre: "chrome://mysurf/content/coffre.sys.mjs", Maj: "chrome://mysurf/content/maj.sys.mjs", PontParent: "chrome://mysurf/content/PontParent.sys.mjs", Applis: "chrome://mysurf/content/applis/applis.sys.mjs", SearchService: "moz-src:///toolkit/components/search/SearchService.sys.mjs",
 });
-const VERSION = "1.5.0", ACCUEIL = "accueil@mysurf.foxcyan.fr", BLOCAGE = "blocage@mysurf.foxcyan.fr", C = "chrome://mysurf/content/";
+const VERSION = "1.5.3", ACCUEIL = "accueil@mysurf.foxcyan.fr", BLOCAGE = "blocage@mysurf.foxcyan.fr", C = "chrome://mysurf/content/";
 const B = Services.prefs, SUF = "@themes.mysurf.foxcyan.fr";
 export const MySurf = {
   version: VERSION, accueil: "",
@@ -35,7 +35,7 @@ export const MySurf = {
     if (sujet === "domwindowopened") o.addEventListener("DOMContentLoaded", () => { if (o.location.href === "chrome://browser/content/browser.xhtml") this.fenetre(o); }, { once: true });
     else if (sujet === "final-ui-startup") { this.page(); this.boutons(); }
     else if (sujet === "nsPref:changed") { if (d === "extensions.activeThemeID") { this.themeActif(); return; } if (d === "mysurf.theme") this.poseTheme(this.theme.k).catch(console.error); if (d === "mysurf.google") this.google(); if (/^mysurf\.sombre/.test(d)) this.sombre(); for (const w of Services.wm.getEnumerator("navigator:browser")) w.MySurfFenetre?.applique(d); }
-    else if (sujet === "browser-idle-startup-tasks-finished") this.entretien();
+    else if (sujet === "browser-idle-startup-tasks-finished") { this.entretien(); lazy.Applis.barre(); }
   },
   fenetre(w) {
     try { for (const f of ["fenetre.js", "menu.js", "barre.js", "onglets.js", "partage.js"]) Services.scriptloader.loadSubScript(C + f, w); w.MySurfFenetre.pret(this); } catch (e) { console.error(e); }

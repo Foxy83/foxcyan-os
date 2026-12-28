@@ -1,4 +1,4 @@
-/* MySurf : barre de téléchargements, à l'ancienne + modes Ordinateur / MyDrive / Dual DL avec dossier au choix et repli stockage local. */
+/* MySurf : barre de téléchargements, à l'ancienne + modes Ordinateur / MyCloud / Dual DL avec dossier au choix et repli stockage local. */
 import { Downloads } from "resource://gre/modules/Downloads.sys.mjs";
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, { Compte: "chrome://mysurf/content/compte.sys.mjs" });
@@ -85,18 +85,18 @@ export const Tele = {
       if (r.ok) {
         if (mode === "drive") {
           try { await IOUtils.remove(d.target.path, { ignoreAbsent: true }); } catch {}
-          w?.MySurfFenetre?.dit(nom + " enregistré dans MyDrive › " + fnom + ".");
+          w?.MySurfFenetre?.dit(nom + " enregistré dans MyCloud › " + fnom + ".");
         } else {
-          w?.MySurfFenetre?.dit(nom + " enregistré sur le PC et dans MyDrive › " + fnom + ".");
+          w?.MySurfFenetre?.dit(nom + " enregistré sur le PC et dans MyCloud › " + fnom + ".");
         }
       } else if (r.quota && w) {
         if (mode === "dual") {
-          w.MySurfFenetre?.dit(nom + " conservé sur le PC (MyDrive : " + (r.max300 ? "limite 300 Mo dépassée" : "espace insuffisant") + ").");
+          w.MySurfFenetre?.dit(nom + " conservé sur le PC (MyCloud : " + (r.max300 ? "limite 300 Mo dépassée" : "espace insuffisant") + ").");
         } else {
           const msg = r.max300
-            ? nom + " (" + fmtOct(r.needed) + ") dépasse la limite d’envoi direct vers MyDrive (300 Mo).\n\nVeux-tu le garder sur le stockage physique de ton ordinateur ?"
-            : nom + " (" + fmtOct(r.needed) + ") dépasse l’espace restant dans ton MyDrive (" + fmtOct(r.free) + " libres).\n\nVeux-tu le conserver sur le stockage physique de ton ordinateur ?";
-          const keep = Services.prompt.confirm(w, "MyDrive plein — Stockage physique", msg);
+            ? nom + " (" + fmtOct(r.needed) + ") dépasse la limite d’envoi direct vers MyCloud (300 Mo).\n\nVeux-tu le garder sur le stockage physique de ton ordinateur ?"
+            : nom + " (" + fmtOct(r.needed) + ") dépasse l’espace restant dans ton MyCloud (" + fmtOct(r.free) + " libres).\n\nVeux-tu le conserver sur le stockage physique de ton ordinateur ?";
+          const keep = Services.prompt.confirm(w, "MyCloud plein — Stockage physique", msg);
           if (!keep) { try { await IOUtils.remove(d.target.path, { ignoreAbsent: true }); } catch {} this.retire(d); }
           else w.MySurfFenetre?.dit(nom + " conservé sur ton ordinateur.");
         }

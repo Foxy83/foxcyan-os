@@ -1,4 +1,4 @@
-/* MySurf : Foxcyan ID. Réglages synchronisés entre ordinateurs, photos et sauvegardes rangées dans MyDrive. */
+/* MySurf : Foxcyan ID. Réglages synchronisés entre ordinateurs, photos et sauvegardes rangées dans MyCloud. */
 import { AppConstants } from "resource://gre/modules/AppConstants.sys.mjs";
 import { setTimeout, clearTimeout, setInterval } from "resource://gre/modules/Timer.sys.mjs";
 const lazy = {};
@@ -74,7 +74,7 @@ export const Compte = {
   async retour(w, t) { await this.synchro(); if (!this.moi) return; if (t && w.gBrowser.tabs.length > 1) w.gBrowser.removeTab(t); w.MySurfFenetre.dit("Bonjour " + this.moi.nom + ", MySurf est relié à ton Foxcyan ID."); if (w.MySurfFenetre.ouvert !== "compte") w.MySurfFenetre.ouvre("compte"); },
   async deconnexion() { const j = this.csrf; lazy.Coffre.oublie(); this.moi = null; this.csrf = ""; Object.assign(this.D, { deco: true, uid: 0, compte: null, photo: "", photoU: "", v: {}, sale: {}, histo: null, fil: null, fav: null }); this.garde(); this.dit(); try { await this.appel(SURF + "auth/logout.php", { method: "POST", headers: { "Content-Type": "application/x-www-form-urlencoded" }, body: "csrf=" + encodeURIComponent(j) }); } catch (e) {} },
 
-  /* ---- photos & téléchargements dans MyDrive ---- */
+  /* ---- photos & téléchargements dans MyCloud ---- */
   async espaceDrive() {
     if (!this.moi) throw new Error("Connecte-toi d’abord avec ton Foxcyan ID.");
     return this.api("espace");

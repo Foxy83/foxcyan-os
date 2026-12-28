@@ -4,7 +4,7 @@ import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 const lazy = {}; ChromeUtils.defineESModuleGetters(lazy, { Subprocess: "resource://gre/modules/Subprocess.sys.mjs", Compte: "chrome://mysurf/content/compte.sys.mjs" });
 const WIN = AppConstants.platform === "win";
 export const LISTE = {
-  fichiers: { n: "MyFiles", t: "L’explorateur de fichiers, avec MyDrive", l: 1180, h: 760 },
+  fichiers: { n: "MyFiles", t: "L’explorateur de fichiers, avec MyCloud", l: 1180, h: 760 },
   taches: { n: "Gestionnaire des tâches", t: "Processus, performances et démarrage", l: 1080, h: 720 },
   capteurs: { n: "MySensor", t: "Ton panneau de capteurs, à ta façon", l: 1280, h: 800 },
   debit: { n: "MySpeed", t: "Mesure ta connexion", l: 460, h: 680 },
@@ -34,13 +34,16 @@ export const Applis = {
     Components.manager.QueryInterface(Ci.nsIComponentRegistrar).registerFactory(id, "Applis Foxcyan", ct, { createInstance: i => f.QueryInterface(i), QueryInterface: ChromeUtils.generateQI(["nsIFactory"]) }); Services.catMan.addCategoryEntry("command-line-handler", "a-foxcyan", ct, false, true);
   },
   fic(p) { const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(p); return f; },
+  barre() { // Windows : l'icône épinglée porte l'identifiant de la fenêtre, sinon MySurf apparaît deux fois dans la barre
+    if (!WIN) return; try { const id = Cc["@mozilla.org/windows-taskbar;1"].getService(Ci.nsIWinTaskbar).defaultGroupId, p = Cc["@mozilla.org/process/util;1"].createInstance(Ci.nsIProcess), a = ["barre", id]; if (!id) return; p.init(this.fic(Outils.chemin)); p.startHidden = true; p.runwAsync(a, a.length); } catch (e) { console.error(e); }
+  },
   dispo(k) { return LISTE[k] && (!LISTE[k].os || this.foxcyanos || Services.prefs.getBoolPref("mysurf.applis.essai", false)); },
   ligne(c) { // mysurf --appli fichiers [dossier]
-    let k; try { k = c.handleFlagWithParam("appli", false); } catch (e) { return; } if (!k) return; let a = ""; if (c.length) { a = c.getArgument(0); if (/^file:/.test(a)) try { a = Services.io.newURI(a).QueryInterface(Ci.nsIFileURL).file.path; } catch (e) {} else if (!/^[a-z]+:|^\/|^\\\\/i.test(a)) a = c.resolveFile(a).path; }
+    let k; try { k = c.handleFlagWithParam("appli", false); } catch (e) { return; } if (!k) return; let a = ""; if (c.length) { a = c.getArgument(0); if (/^file:/.test(a)) try { a = Services.io.newURI(a).QueryInterface(Ci.nsIFileURL).file.path; } catch (e) {} else if (k !== "parametres" && !/^[a-z]+:|^\/|^\\\\/i.test(a)) a = c.resolveFile(a).path; }
     while (c.length) c.removeArguments(0, 0); c.preventDefault = true; if (this.dispo(k)) this.ouvre(k, a); if (!this.L) { this.L = true; lazy.Compte.attend().then(() => { if (!Services.wm.getMostRecentWindow("navigator:browser")) lazy.Compte.relier().finally(() => lazy.Compte.synchro()); }); }
   },
   ouvre(k, arg = "") {
-    const d = LISTE[k]; if (!d) return null; if (!["fichiers"].includes(k)) { const w = Services.wm.getMostRecentWindow("foxcyan:" + k); if (w) { w.focus(); return w; } }
+    const d = LISTE[k]; if (!d) return null; if (!["fichiers"].includes(k)) { const w = Services.wm.getMostRecentWindow("foxcyan:" + k); if (w) { if (arg) w.vaPage?.(arg); w.focus(); return w; } }
     const a = Cc["@mozilla.org/supports-string;1"].createInstance(Ci.nsISupportsString); a.data = arg; const w = Services.ww.openWindow(null, "chrome://mysurf/content/applis/" + k + ".xhtml", "_blank", "chrome,dialog=no,all,centerscreen,width=" + d.l + ",height=" + d.h, a);
     if (WIN) w.addEventListener("load", () => { try { Cc["@mozilla.org/windows-taskbar;1"].getService(Ci.nsIWinTaskbar).setGroupIdForWindow(w, "Foxcyan.MySurf." + k); this.icone(w, k); } catch (e) { console.error(e); } }, { once: true });
     return w;

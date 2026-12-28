@@ -142,7 +142,7 @@ Object.defineProperties(MySurfFenetre, Object.getOwnPropertyDescriptors({
     if (!this.te) { this.te = new Map(); b.replaceChildren(this.tl = E("div", { class: "tl" }), E("button", { type: "button", class: "tt", onclick: () => this.cmd("Tools:Downloads") }, "Tout afficher"), E("button", { type: "button", class: "tx", title: "Fermer la barre", "aria-label": "Fermer la barre des téléchargements", onclick: () => { this.teleFerme = true; this.tele(); } }, this.ico("x"))); }
     for (const [d, n] of this.te) if (!l.some(x => x.d === d)) { n.r.remove(); this.te.delete(d); }
     l.slice().reverse().forEach(({ d }) => {
-      let n = this.te.get(d); if (!n) { const nom = PathUtils.filename(d.target.path); n = { i: E("img", { alt: "" }), s: E("small"), ok: false }; this.T.miniature(d, n.i); n.ok = !!d.succeeded; n.a = E("button", { type: "button", class: "ta", title: nom + " (glisse vers MyDrive ou clique pour ouvrir)", draggable: "true", ondragstart: e => { if (!d.succeeded || d.target.exists === false) { e.preventDefault(); return; } try { const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(d.target.path); e.dataTransfer.mozSetDataAt("application/x-moz-file", f, 0); e.dataTransfer.setData("text/plain", d.target.path); e.dataTransfer.effectAllowed = "copyMove"; } catch (x) { console.error(x); } }, onclick: () => this.teleOuvre(d) }, E("span", { class: "tc" }, n.i), E("span", { class: "tn" }, E("b", null, nom), n.s)); n.r = E("div", { class: "ti" }, n.a, E("button", { type: "button", class: "tm", title: "Actions", "aria-label": "Actions pour " + nom, onclick: e => this.teleMenu(e, d) }, this.ico("bas"))); this.te.set(d, n); this.tl.prepend(n.r); }
+      let n = this.te.get(d); if (!n) { const nom = PathUtils.filename(d.target.path); n = { i: E("img", { alt: "" }), s: E("small"), ok: false }; this.T.miniature(d, n.i); n.ok = !!d.succeeded; n.a = E("button", { type: "button", class: "ta", title: nom + " (glisse vers MyCloud ou clique pour ouvrir)", draggable: "true", ondragstart: e => { if (!d.succeeded || d.target.exists === false) { e.preventDefault(); return; } try { const f = Cc["@mozilla.org/file/local;1"].createInstance(Ci.nsIFile); f.initWithPath(d.target.path); e.dataTransfer.mozSetDataAt("application/x-moz-file", f, 0); e.dataTransfer.setData("text/plain", d.target.path); e.dataTransfer.effectAllowed = "copyMove"; } catch (x) { console.error(x); } }, onclick: () => this.teleOuvre(d) }, E("span", { class: "tc" }, n.i), E("span", { class: "tn" }, E("b", null, nom), n.s)); n.r = E("div", { class: "ti" }, n.a, E("button", { type: "button", class: "tm", title: "Actions", "aria-label": "Actions pour " + nom, onclick: e => this.teleMenu(e, d) }, this.ico("bas"))); this.te.set(d, n); this.tl.prepend(n.r); }
       const fini = d.succeeded, err = d.error, vus = T.vus.has(d), eff = fini && d.target.exists === false; if (fini && !n.ok) { n.ok = true; this.T.miniature(d, n.i); } n.r.className = "ti" + (fini && !eff ? (vus ? " vu" : " neuf") : err || eff ? " rate" : d.canceled ? " stop" : " cours"); n.r.style.setProperty("--p", d.hasProgress ? d.progress / 100 : 0);
       n.s.textContent = eff ? "Fichier supprimé ou déplacé" : fini ? (vus ? "Ouvert au moins une fois" : "Prêt, " + taille(d.target.size || d.totalBytes || 0)) : err ? (err.becauseBlockedByReputationCheck || err.becauseBlockedByParentalControls ? "Bloqué : fichier à risque" : "Échec du téléchargement") : d.canceled ? (d.hasPartialData ? "En pause" : "Annulé") : taille(d.currentBytes) + (d.hasProgress ? " sur " + taille(d.totalBytes) : "") + (d.speed ? ", " + taille(d.speed) + "/s" : "");
     });
@@ -150,34 +150,34 @@ Object.defineProperties(MySurfFenetre, Object.getOwnPropertyDescriptors({
   teleOuvre(d) { if (d.succeeded) { if (d.target.exists === false) { this.dit("Ce fichier n’est plus à sa place."); return; } d.launch().catch(e => this.dit("Impossible d’ouvrir ce fichier.")); } else if (d.error?.becauseBlockedByReputationCheck) this.cmd("Tools:Downloads"); else if (d.canceled || d.error) d.start().catch(() => {}); },
   teleMenu(e, d) {
     document.getElementById("ms-menu")?.remove(); const m = document.createXULElement("menupopup"); m.id = "ms-menu"; const it = (l, f) => { const i = document.createXULElement("menuitem"); i.setAttribute("label", l); i.addEventListener("command", () => i.fx ? i.fx() : f()); m.append(i); return i; };
-    if (d.succeeded) { it("Ouvrir", () => this.teleOuvre(d)); this.teleDansDrive(d, it("Envoyer dans MyDrive", () => this.teleVersDrive(d))); it("Afficher dans le dossier", () => d.showContainingDirectory().catch(() => this.dit("Dossier introuvable."))); } else if (!d.canceled && !d.error) { if (d.tryToKeepPartialData) it("Mettre en pause", () => d.cancel()); it("Annuler", async () => { await d.cancel(); await d.removePartialData(); }); } else if (!d.error?.becauseBlockedByReputationCheck) it(d.hasPartialData ? "Reprendre" : "Réessayer", () => d.start().catch(() => {}));
+    if (d.succeeded) { it("Ouvrir", () => this.teleOuvre(d)); this.teleDansDrive(d, it("Envoyer dans MyCloud", () => this.teleVersDrive(d))); it("Afficher dans le dossier", () => d.showContainingDirectory().catch(() => this.dit("Dossier introuvable."))); } else if (!d.canceled && !d.error) { if (d.tryToKeepPartialData) it("Mettre en pause", () => d.cancel()); it("Annuler", async () => { await d.cancel(); await d.removePartialData(); }); } else if (!d.error?.becauseBlockedByReputationCheck) it(d.hasPartialData ? "Reprendre" : "Réessayer", () => d.start().catch(() => {}));
     if (/^https?:/.test(d.source.url)) it("Copier l’adresse du fichier", () => { this.copie(d.source.url); this.dit("Adresse copiée."); }); it("Retirer de la barre", () => this.T.retire(d)); document.getElementById("mainPopupSet").append(m); m.openPopup(e.target.closest("button"), "before_end");
   },
-  /* déjà dans MyDrive : on propose de l'ouvrir là-bas plutôt que de le renvoyer. En privé, rien n'est demandé au serveur. */
+  /* déjà dans MyCloud : on propose de l'ouvrir là-bas plutôt que de le renvoyer. En privé, rien n'est demandé au serveur. */
   async teleDansDrive(d, i) {
-    const C = this.M.compte, V = this.dansDrive ||= new WeakMap(), met = f => { if (!f?.url) { i.fx = null; i.setAttribute("label", "Envoyer dans MyDrive"); return; } i.setAttribute("label", "Ouvrir dans MyDrive"); i.fx = () => window.openTrustedLinkIn(f.url, "tab"); }; if (!C?.moi || PrivateBrowsingUtils.isWindowPrivate(window)) return;
+    const C = this.M.compte, V = this.dansDrive ||= new WeakMap(), met = f => { if (!f?.url) { i.fx = null; i.setAttribute("label", "Envoyer dans MyCloud"); return; } i.setAttribute("label", "Ouvrir dans MyCloud"); i.fx = () => window.openTrustedLinkIn(f.url, "tab"); }; if (!C?.moi || PrivateBrowsingUtils.isWindowPrivate(window)) return;
     met(V.get(d)); try { const f = await C.dansDrive(PathUtils.filename(d.target.path), d.target.size || d.totalBytes || 0); V.set(d, f); met(f); } catch (e) {}
   },
   async teleVersDrive(d) {
     if (!d.succeeded || d.target.exists === false) { this.dit("Ce fichier n’est plus sur ton ordinateur."); return; }
     const C = this.M.compte;
-    if (!C?.moi) { this.dit("Connecte-toi à Foxcyan ID pour envoyer dans MyDrive."); return; }
+    if (!C?.moi) { this.dit("Connecte-toi à Foxcyan ID pour envoyer dans MyCloud."); return; }
     const nom = PathUtils.filename(d.target.path);
-    this.dit("Envoi de " + nom + " dans MyDrive…");
+    this.dit("Envoi de " + nom + " dans MyCloud…");
     try {
       const r = await C.envoieDrive(nom, d.target.path);
       if (r.ok) {
-        this.dit(nom + " ajouté dans MyDrive › Téléchargements.");
+        this.dit(nom + " ajouté dans MyCloud › Téléchargements.");
       } else if (r.quota) {
         const msg = r.max300
           ? nom + " dépasse la limite de 300 Mo par envoi direct.\n\nConserver ce fichier sur ton stockage physique ?"
-          : nom + " dépasse l’espace restant dans ton MyDrive.\n\nConserver ce fichier sur ton stockage physique ?";
-        if (!Services.prompt.confirm(window, "MyDrive plein — Stockage physique", msg)) {
+          : nom + " dépasse l’espace restant dans ton MyCloud.\n\nConserver ce fichier sur ton stockage physique ?";
+        if (!Services.prompt.confirm(window, "MyCloud plein — Stockage physique", msg)) {
           try { await IOUtils.remove(d.target.path, { ignoreAbsent: true }); } catch {}
           this.T.retire(d);
         } else this.dit(nom + " conservé sur ton ordinateur.");
       }
-    } catch (e) { this.dit("Impossible d’envoyer dans MyDrive : " + (e?.message || e)); }
+    } catch (e) { this.dit("Impossible d’envoyer dans MyCloud : " + (e?.message || e)); }
   },
   copie(t) { Cc["@mozilla.org/widget/clipboardhelper;1"].getService(Ci.nsIClipboardHelper).copyString(t); },
 

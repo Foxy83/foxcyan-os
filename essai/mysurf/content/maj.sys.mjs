@@ -4,7 +4,7 @@ const URL_MAJ = "https://surf.foxcyan.fr/maj.json", CLE = "BF0m6pmJQl3gtfIlKiiJ9
 const octets = s => Uint8Array.from(atob(s), c => c.charCodeAt(0)), hexa = b => Array.from(b, x => (x < 16 ? "0" : "") + x.toString(16)).join("");
 export const S = { NEVER_CHECKED: 0, CHECKING: 6, NO_UPDATES_FOUND: 7, DOWNLOADING: 8, DOWNLOAD_FAILED: 9, DOWNLOAD_AND_INSTALL: 10, READY_FOR_RESTART: 12, CHECKING_FAILED: 14 };
 export const Maj = {
-  version: "1.5.0", etat: S.NEVER_CHECKED, update: null, ecoute: new Set(), fichier: "",
+  version: "1.5.3", etat: S.NEVER_CHECKED, update: null, ecoute: new Set(), fichier: "",
   pose(e, ...a) { this.etat = e; for (const f of [...this.ecoute]) { try { f(e, ...a); } catch (x) { console.error(x); } } return e; },
   async cherche() {
     if ([S.CHECKING, S.DOWNLOADING, S.READY_FOR_RESTART].includes(this.etat)) return this.pose(this.etat); this.pose(S.CHECKING);

@@ -1,4 +1,4 @@
-/* MySurf : ajoute le choix Ordinateur / MyDrive / Dual DL (avec dossier MyDrive au choix) dans about:preferences. */
+/* MySurf : ajoute le choix Ordinateur / MyCloud / Dual DL (avec dossier MyCloud au choix) dans about:preferences. */
 import { setTimeout } from "resource://gre/modules/Timer.sys.mjs";
 const lazy = {};
 ChromeUtils.defineESModuleGetters(lazy, { Compte: "chrome://mysurf/content/compte.sys.mjs" });
@@ -61,13 +61,13 @@ function injectStyle(doc) {
 function buildPanel(doc) {
   let mode = getMode();
   const box = el(doc, "div", { id: "ms-tele-dest" });
-  const title = el(doc, "h3", null, "Destination MyDrive & Dual DL");
-  const sub = el(doc, "p", { class: "ms-sub" }, "Par défaut, tes fichiers vont dans le dossier choisi sur ton ordinateur ci-dessus. Tu peux aussi les envoyer dans MyDrive ou activer le Dual DL (PC + MyDrive en même temps).");
+  const title = el(doc, "h3", null, "Destination MyCloud & Dual DL");
+  const sub = el(doc, "p", { class: "ms-sub" }, "Par défaut, tes fichiers vont dans le dossier choisi sur ton ordinateur ci-dessus. Tu peux aussi les envoyer dans MyCloud ou activer le Dual DL (PC + MyCloud en même temps).");
 
   const opts = [
     ["pc", "Ordinateur (par défaut)", "Enregistre uniquement dans le dossier choisi ci-dessus sur ce PC."],
-    ["drive", "MyDrive uniquement", "Envoie dans le dossier MyDrive choisi sans garder de copie sur le PC."],
-    ["dual", "Dual DL (PC + MyDrive)", "Enregistre dans le dossier PC ci-dessus ET dans le dossier MyDrive choisi."],
+    ["drive", "MyCloud uniquement", "Envoie dans le dossier MyCloud choisi sans garder de copie sur le PC."],
+    ["dual", "Dual DL (PC + MyCloud)", "Enregistre dans le dossier PC ci-dessus ET dans le dossier MyCloud choisi."],
   ];
 
   const btns = {};
@@ -78,7 +78,7 @@ function buildPanel(doc) {
   }));
 
   const sel = el(doc, "select", {
-    "aria-label": "Dossier MyDrive de destination",
+    "aria-label": "Dossier MyCloud de destination",
     onchange: () => {
       const id = parseInt(sel.value, 10) || 0;
       const opt = sel.options[sel.selectedIndex];
@@ -92,7 +92,7 @@ function buildPanel(doc) {
   const btnLogin = el(doc, "button", { type: "button", class: "ms-btn pri", hidden: true, onclick: () => { const w = Services.wm.getMostRecentWindow("navigator:browser"); lazy.Compte.connexion(w); } }, "Se connecter (Foxcyan ID)");
   const note = el(doc, "p", { class: "ms-note" });
   const driveBox = el(doc, "div", { class: "ms-drive-box", hidden: mode === "pc" },
-    el(doc, "label", { class: "ms-lbl" }, "Dossier MyDrive de destination"),
+    el(doc, "label", { class: "ms-lbl" }, "Dossier MyCloud de destination"),
     el(doc, "div", { class: "ms-row" }, sel, btnReload, btnLogin),
     note
   );
@@ -127,22 +127,22 @@ function buildPanel(doc) {
       sel.disabled = true;
       btnReload.hidden = true;
       btnLogin.hidden = false;
-      note.textContent = "Connecte-toi avec ton Foxcyan ID pour choisir un dossier dans ton MyDrive.";
+      note.textContent = "Connecte-toi avec ton Foxcyan ID pour choisir un dossier dans ton MyCloud.";
       return;
     }
     sel.disabled = false;
     btnReload.hidden = false;
     btnLogin.hidden = true;
     btnReload.disabled = true;
-    note.textContent = "Chargement de tes dossiers MyDrive…";
+    note.textContent = "Chargement de tes dossiers MyCloud…";
     try {
       const list = await lazy.Compte.dossiersDrive();
       fillSelect(list);
       note.textContent = mode === "dual"
-        ? "Dual DL actif : chaque téléchargement sera enregistré dans le dossier PC ci-dessus ET envoyé dans le dossier MyDrive choisi."
-        : "Mode MyDrive : le fichier est envoyé dans le dossier MyDrive choisi, puis retiré du stockage local du PC (avec repli sur le PC si MyDrive manque d’espace).";
+        ? "Dual DL actif : chaque téléchargement sera enregistré dans le dossier PC ci-dessus ET envoyé dans le dossier MyCloud choisi."
+        : "Mode MyCloud : le fichier est envoyé dans le dossier MyCloud choisi, puis retiré du stockage local du PC (avec repli sur le PC si MyCloud manque d’espace).";
     } catch (e) {
-      note.textContent = "Impossible de charger les dossiers MyDrive (" + (e.message || "hors ligne") + "). Le dossier sélectionné sera utilisé dès le retour d’Internet.";
+      note.textContent = "Impossible de charger les dossiers MyCloud (" + (e.message || "hors ligne") + "). Le dossier sélectionné sera utilisé dès le retour d’Internet.";
     } finally {
       btnReload.disabled = false;
     }

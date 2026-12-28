@@ -1,0 +1,64 @@
+/* Paramètres de FoxcyanOS, troisième partie : mises à jour, version d'avant, démarrage et dépannage. */
+"use strict";
+SOUS.demarre = ["Démarrage et dépannage", "systeme"]; SOUS.nouveau = ["Nouveautés de FoxcyanOS", "maj"];
+const AIDE_M = "/usr/libexec/foxcyanos/maj", AIDE_D = "/usr/libexec/foxcyanos/demarrage", ETAT_M = "/run/foxcyanos/maj.json", CLE_S = "/usr/share/foxcyanos/secureboot.der";
+const redemarre = (...a) => essaie(() => c0("systemctl", "reboot", ...a)), numeroV = v => { const m = /^(\d+(?:\.\d+)*?)\.(\d{8})(?:\.\d+)?$/.exec(v || ""); return m ? [m[1], m[2]] : [v || "?", ""]; };
+const jourV = i => { const j = numeroV(i.version)[1] || (i.date || "").replace(/\D/g, "").slice(0, 8), d = new Date(+j.slice(0, 4), +j.slice(4, 6) - 1, +j.slice(6, 8)); return j.length < 8 || isNaN(d) ? "" : "du " + (d.getDate() === 1 ? "1er " + d.toLocaleDateString("fr-FR", { month: "long" }) : d.toLocaleDateString("fr-FR", { day: "numeric", month: "long" })) + (d.getFullYear() === new Date().getFullYear() ? "" : " " + d.getFullYear()); }, nomV = i => i ? (numeroV(i.version)[0] + " " + jourV(i)).trim() : "";
+/* M : ce que la page retient. L'état vient d'un fichier écrit par le système : fermer la fenêtre n'arrête rien. */
+const M = { e: null, occupe: "", faute: "", applis: null };
+async function demandeM(...a) {
+  M.occupe = a[0]; M.faute = ""; M.peint?.();
+  try { const j = J1((await commande("pkexec", [AIDE_M, ...a.map(String)])).trim().split("\n").at(-1)); if (j?.t === "etat") M.e = j; if (a[0] === "cherche" && j?.erreur) M.faute = "reseau"; }
+  catch (e) { M.faute = [126, 127].includes(e.code) ? "refus" : "rate"; }
+  if (M.faute || !["installe", "retour", "annule"].includes(a[0])) M.occupe = ""; else setTimeout(() => { if (!M.e?.avance) { M.occupe = ""; M.peint?.(); } }, 3000);
+  M.peint?.();
+}
+const compteA = async () => { try { M.applis = (await c0("timeout", "90", "flatpak", "remote-ls", "--updates", "--app", "--columns=application")).split("\n").filter(x => /^[\w-]+\.[\w.-]+$/.test(x.trim())).length; } catch (e) { M.applis = -1; } M.peint?.(); };
+
+X.maj = async function () {
+  const z = el("div"); let cle = "", vu = false;
+  M.peint = () => {
+    const e = M.e || {}, { ici, neuf, prete, avant, gel, avance, retour } = e, gele = gel !== null && "gel" in e, o = M.occupe || avance?.tache || "", trav = !!avance || ["installe", "retour", "annule"].includes(M.occupe), v = avance?.v || 0, num = i => numeroV(i.version)[0], versAvant = retour || prete && avant && prete.empreinte === avant.empreinte;
+    const k = JSON.stringify([e, M.occupe, M.faute, M.applis, Math.floor(Date.now() / 60000)]); if (k === cle && vu) return; cle = k; vu = true; let t, d, b = "";
+    if (trav) [t, d] = [o === "retour" ? "Retour en arrière" : o === "annule" ? "J’annule" : "Mise à jour en cours", (v ? v + " %. " : "") + "Tu peux fermer cette fenêtre et continuer à utiliser ton PC."];
+    else if (M.faute === "refus") [t, d] = ["Rien n’a changé", "Il faut l’accord d’un administrateur de ce PC."];
+    else if (M.faute === "rate") [t, d] = ["Ça n’a pas abouti", "Ton PC n’a pas changé de version. Vérifie ta connexion, puis réessaie."];
+    else if (versAvant) [t, d, b] = ["Retour prêt", "Au prochain redémarrage, tu retrouves FoxcyanOS " + nomV(avant) + ". Tes fichiers restent en place.", "r"];
+    else if (prete) [t, d, b] = ["La version " + num(prete) + " est prête", "Elle s’installe quand tu redémarres. Tes fichiers et tes réglages restent en place.", "p"];
+    else if (gele) [t, d] = ["Mises à jour gelées", "Ton PC ne cherche plus de nouvelle version et ne t’en parle plus."];
+    else if (neuf) [t, d] = [!ici || num(neuf) !== num(ici) ? "FoxcyanOS " + num(neuf) + " est disponible" : "Une mise à jour d’entretien est disponible", "Elle ne s’installera pas toute seule : c’est toi qui décides."];
+    else if (M.faute === "reseau") [t, d] = ["Pas de réponse", "Impossible de chercher une nouvelle version. Vérifie ta connexion."];
+    else if (M.occupe === "cherche") [t, d] = ["Je regarde…", "Recherche d’une nouvelle version."];
+    else [t, d] = ["Ton PC est à jour", ici ? "FoxcyanOS " + nomV(ici) : ""];
+    const libre = !trav && !b, bt = (n, f, c = "", non = false) => { const x = bou(n, f, c); x.disabled = non; return x; };
+    const fiche = (g, i, et, sans, base, act) => { const pareil = base && i && num(base) === num(i), pts = !i ? [] : pareil && g === "neuve" ? ["Corrections de sécurité et composants du système plus récents", "Aucune nouvelle fonction depuis ta version " + num(i)] : i.points?.length ? i.points : ["Le détail de cette version n’est pas connu."], q = i?.paquets || {}, r = base?.paquets || {};
+      return el("div", { class: "ve " + g }, el("small", null, et), el("b", null, i ? num(i) : sans[0]), el("small", null, i ? jourV(i) && "Version " + jourV(i) : sans[1]), act || null, i && (pareil && g === "neuve" ? el("strong", null, "Entretien") : i.titre ? el("strong", null, i.titre) : null), pts.length ? el("ul", null, pts.map(p => el("li", null, p))) : null,
+        Object.keys(q).length ? el("details", null, el("summary", null, "Composants"), el("dl", null, Object.entries(q).map(([n, x]) => { const c = n in r && r[n] !== x && g === "neuve"; return [el("dt", null, n), el("dd", { class: c ? "ch" : null }, c ? r[n] + " → " + x : x)]; }))) : null); };
+    const recule = async () => { if (await boite("Revenir à FoxcyanOS " + nomV(avant) + " ?", "Le changement se fait au prochain redémarrage. Tes fichiers restent en place.", [{ t: "Revenir en arrière", v: 1 }, { t: "Annuler", v: null }])) demandeM("retour"); };
+    const nv = prete && !versAvant ? prete : neuf, q = e.verifie || 0, m = Math.floor((Date.now() / 1000 - q) / 60), dq = !q ? "Jamais vérifié depuis l’allumage du PC." : m < 1 ? "Dernière vérification à l’instant." : m < 60 ? "Dernière vérification il y a " + m + " min." : "Dernière vérification il y a " + Math.floor(m / 60) + " h.", a = M.applis;
+    const ouverts = [...z.querySelectorAll("details")].map(x => x.open); z.replaceChildren(
+      el("div", { class: "ct gr mj" + (neuf || b ? " ok" : "") }, ico("tour", trav || M.occupe === "cherche" ? "tr" : ""), el("span", null, el("b", null, t), el("small", null, d), trav ? el("i", { class: "jg" + (v ? "" : " att") }, el("i", { style: v ? "width:" + v + "%" : null })) : null), b ? el("span", { class: "pa" }, bou("Redémarrer", () => redemarre(), "p"), bou("Annuler", () => demandeM(retour ? "retour" : "annule"))) : el("span", { class: "pa" }, bt(M.occupe === "cherche" ? "Je regarde…" : "Vérifier", () => demandeM("cherche"), "", trav || gele || !!M.occupe))),
+      el("div", { class: "vs" }, fiche("avant", avant, "Version d’avant", ["Aucune", "Elle apparaîtra après ta première mise à jour."], null, avant ? bt("Revenir à cette version", recule, "", !libre) : null), fiche("ici", ici, "Version actuelle", ["FoxcyanOS", "Lecture en cours."]),
+        fiche(nv ? "neuve" : "", nv, "Prochaine version", ["Rien de nouveau", gele ? "La recherche est gelée." : "Tu seras prévenu dès qu’une version sort."], ici, nv && nv !== prete ? bt("Installer cette version", () => demandeM("installe"), "p", !libre || gele) : null)),
+      grp(null, carte("heure", "Recherche de nouvelles versions", dq + (gele ? " Recherche arrêtée par le gel." : " Le PC regarde environ toutes les heures, sans rien télécharger."), null, el("i")),
+        carte("appli", "Applis installées", a === null ? "Je compte…" : a === -2 ? "Mise à jour des applis en cours." : a === -1 ? "Impossible de vérifier les applis." : !a ? "Toutes tes applis sont à jour." : a + (a > 1 ? " applis" : " appli") + " à mettre à jour.", null, a > 0 ? bou("Mettre à jour", async () => { M.applis = -2; M.peint(); await essaiC("flatpak", "update", "-y", "--noninteractive"); await compteA(); }) : el("i")),
+        carte("nuage", "MySurf et les applis Foxcyan", "MySurf " + Applis.M.version + ", mis à jour tout seul", () => surf("https://surf.foxcyan.fr/nouveautes/")),
+        carte("doc", "Nouveautés de FoxcyanOS", "Ce qu’a apporté chaque version", () => va("nouveau")), carte("eclair", "Démarrage et dépannage", "Mode sans échec, Secure Boot", () => va("demarre")),
+        carte("stop", "Geler les mises à jour", gele ? "Déconseillé : les failles de sécurité restent ouvertes." + (gel ? " Gel jusqu’au " + new Date(gel * 1000).toLocaleDateString("fr-FR") + "." : "") : "Ne plus chercher ni annoncer de nouvelle version. Déconseillé.", null, (() => { const i = el("input", { type: "checkbox", checked: gele, disabled: trav, "aria-label": "Geler les mises à jour", onchange: async () => { if (gele) return demandeM("degele"); const n = await boite("Geler les mises à jour ?", "Ce n’est pas conseillé. Pendant le gel, ton PC ne reçoit plus les corrections de sécurité.", [{ t: "7 jours", v: "7" }, { t: "30 jours", v: "30" }, { t: "Jusqu’à nouvel ordre", v: "0" }, { t: "Annuler", v: null }]); if (typeof n === "string" && /^\d+$/.test(n)) demandeM("gele", n); else i.checked = false; } }); return i; })())));
+    z.querySelectorAll("details").forEach((x, i) => { if (ouverts[i]) x.open = true; });
+  };
+  const lis = async () => { const t = await IOUtils.readUTF8(ETAT_M).catch(() => null), e = t && J1(t); if (e && JSON.stringify(e) !== JSON.stringify(M.e)) { const fini = M.e?.avance && !e.avance; M.e = e; if (fini) { M.occupe = ""; M.faute = e.erreur ? "rate" : ""; } } M.peint(); };
+  await lis(); (async () => { await attends(400); while (z.isConnected) { await lis(); await attends(800); } })();
+  if (!M.occupe && !M.e?.avance && Date.now() - (M.vu || 0) > 60000) { M.vu = Date.now(); demandeM("cherche"); compteA(); }
+  return [z];
+};
+X.nouveau = async () => { const l = J1(await IOUtils.readUTF8("/usr/share/foxcyanos/nouveautes.json").catch(() => "")) || [], v = (await essaiC("sh", "-c", ". /usr/share/foxcyanos/edition 2>/dev/null; echo $VERSION")).trim(); return l.map(x => el("div", { class: "ve nv" + (x.version === v ? " ici" : "") }, el("small", null, x.version === v ? "Ta version" : "Version"), el("b", null, x.version), el("strong", null, x.titre), el("ul", null, x.points.map(p => el("li", null, p))))); };
+
+X.demarre = async function () {
+  const sur = async (t, d, oui, f) => { if (await boite(t, d, [{ t: oui, v: 1 }, { t: "Annuler", v: null }])) return f(); }, aide = async a => { try { await commande("pkexec", [AIDE_D, a]); } catch (e) { throw new Error([126, 127].includes(e.code) ? "Il faut l’accord d’un administrateur de ce PC." : "Rien n’a changé. " + e.message.slice(-200)); } };
+  const mere = () => sur("Ouvrir les réglages de la carte mère ?", "Ton PC redémarre dessus. Pour en sortir sans rien changer, cherche « Exit » ou la touche Échap.", "Redémarrer", () => redemarre("--firmware-setup"));
+  const uefi = await IOUtils.exists("/sys/firmware/efi").catch(() => false); let s = "non"; if (uefi) { const r = await essaiC("sh", "-c", 'mokutil --sb-state; mokutil --test-key "$1"; true', "sh", CLE_S); s = /SecureBoot enabled/.test(r) ? "actif" : /enrollment request/.test(r) ? "attente" : /already enrolled/.test(r) ? "cle" : "sans"; }
+  const S1 = { non: ["Indisponible", "Ce PC a démarré à l’ancienne, sans UEFI. Il ne peut pas l’utiliser."], actif: ["Actif", "Ton PC vérifie que FoxcyanOS n’a pas été modifié avant de le lancer."], cle: ["Prêt, pas encore actif", "Ton PC connaît déjà FoxcyanOS. Il reste à activer « Secure Boot » dans les réglages de la carte mère.", "Y aller", mere], attente: ["À confirmer", "Au redémarrage, un écran bleu s’affiche. Choisis Enroll MOK, puis Continue, puis Yes, tape foxos et termine par Reboot.", "Redémarrer", () => redemarre()], sans: ["Inactif", "Ton PC vérifiera que FoxcyanOS n’a pas été modifié avant de le lancer. Il faut d’abord lui faire connaître FoxcyanOS.", "Préparer", async () => { await aide("cle"); montre(); }] }[s];
+  return [grp("Quand quelque chose bloque", carte("eclair", "Mode sans échec", "Redémarre une fois avec le strict nécessaire. Au redémarrage suivant, tout redevient normal.", null, bou("Redémarrer", () => sur("Redémarrer en mode sans échec ?", "Enregistre ton travail : toutes les applis se ferment.", "Redémarrer", async () => { await aide("sansechec"); await redemarre(); }))), carte("tour", "Revenir à la version d’avant", "Si le problème est arrivé après une mise à jour de FoxcyanOS.", () => va("maj"))),
+    grp("Démarrage", carte("liste", "Menu de démarrage", "Pour choisir une autre version de FoxcyanOS ou un autre système.", null, bou("Redémarrer", () => sur("Redémarrer sur le menu ?", "Il restera affiché 30 secondes.", "Redémarrer", async () => { await aide("choix"); await redemarre(); }))), uefi ? carte("cpu", "Réglages de la carte mère", "Le BIOS, ou UEFI, de ton PC.", null, bou("Redémarrer", mere)) : null, carte("cadenas", "Démarrage sécurisé (Secure Boot) : " + S1[0].toLowerCase(), S1[1], null, S1[2] ? bou(S1[2], S1[3]) : el("i")))];
+};

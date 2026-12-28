@@ -11,12 +11,12 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
         with: { path: code }
       - run: |
-          I=ghcr.io/foxy83/foxcyanos:stable; sudo truncate -s 60G disque.img; sudo podman pull -q $I
-          printf 'FROM %s\nRUN rm -rf /usr/share/foxcyanos/mysurf/mysurf/content\nCOPY essai/mysurf/content /usr/share/foxcyanos/mysurf/mysurf/content\nCOPY essai/mysurf/mysurf-outils /usr/share/foxcyanos/mysurf/outils/mysurf-outils\nCOPY essai/reglages-scene.sh /usr/libexec/essai-scene\nRUN chmod 755 /usr/libexec/essai-scene /usr/share/foxcyanos/mysurf/outils/mysurf-outils; rm -rf /var/cache/* /var/log/*\n' "$I" > code/essai/Couche
+          I=ghcr.io/foxy83/foxcyanos:essai; sudo truncate -s 60G disque.img; sudo podman pull -q $I
+          printf 'FROM %s\nRUN rm -rf /usr/share/foxcyanos/mysurf/mysurf/content\nCOPY essai/mysurf/content /usr/share/foxcyanos/mysurf/mysurf/content\nCOPY essai/mysurf/mysurf-outils /usr/share/foxcyanos/mysurf/outils/mysurf-outils\nCOPY essai/reglages-scene.sh /usr/libexec/essai-scene\nRUN chmod 755 /usr/libexec/essai-scene /usr/share/foxcyanos/mysurf/outils/mysurf-outils; sed -i s/^version=.*/version=1.5.3/ /usr/share/foxcyanos/mysurf/distribution/distribution.ini; rm -rf /var/cache/* /var/log/*\n' "$I" > code/essai/Couche
           sudo podman build -q -t localhost/essai:couche -f code/essai/Couche code
           sudo podman run --rm --privileged --pid=host --security-opt label=type:unconfined_t -v /dev:/dev -v /var/lib/containers:/var/lib/containers -v "$PWD:/s" localhost/essai:couche bootc install to-disk --via-loopback --target-imgref $I --generic-image --filesystem btrfs --wipe --karg console=ttyS0 --karg quiet --karg rhgb /s/disque.img
           sudo podman rmi -af
-          sudo env DUREE=1700 bash code/essai/lance.sh @bureau
+          sudo env DUREE=2300 bash code/essai/lance.sh @bureau
       - name: Photos dans le journal
         if: always()
         run: |
