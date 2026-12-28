@@ -49,7 +49,7 @@ type Lieu struct {
 
 // lieux : le dossier personnel, puis les autres disques où l'on peut écrire.
 func lieux() []Lieu {
-	sous := "Foxcyan/" + map[bool]string{true: "Jeux", false: "Applications"}[arcade()]
+	sous := "Foxcyan/Jeux"
 	a := filepath.Join(donnees(), sous)
 	if x := os.Getenv("BOUTIQUE_DOSSIER"); essai == "oui" && x != "" {
 		a = filepath.Join(x, sous)
@@ -209,10 +209,7 @@ func installeSoi() error {
 	return nil
 }
 func ficheSoi(exe string) string {
-	p, c := "Les jeux de PowerUp : magasin et bibliothèque", "Game;"
-	if !arcade() {
-		p, c = "Le magasin d’applications Foxcyan", "System;PackageManager;"
-	}
+	p, c := "Les jeux de PowerUp et les applications Foxcyan", "Game;PackageManager;"
 	return "[Desktop Entry]\nType=Application\nName=" + nomAppli() + "\nComment=" + p + "\nExec=" + entre(exe) + " %u\nIcon=" + idAppli() + "\nTerminal=false\nStartupWMClass=" + idAppli() + "\nCategories=" + c + "\nMimeType=x-scheme-handler/" + strings.ToLower(nomAppli()) + ";\n"
 }
 func relance() error {

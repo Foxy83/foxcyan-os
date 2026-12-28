@@ -1,9 +1,9 @@
 #!/bin/bash
-# Fabrique Arcade et MyApps pour Windows et Linux. Il faut Go et Zig (ZIG=chemin). ESSAI=oui : version de test, adresses prises dans l'environnement.
+# Fabrique Arcade pour Windows et Linux. Il faut Go et Zig (ZIG=chemin). ESSAI=oui : version de test, adresses prises dans l'environnement.
 set -e; cd "$(dirname "$0")"; ZIG=${ZIG:-/tmp/zig/ziglang/zig}; T=$(mktemp -d); S=${1:-../sortie-boutique}; mkdir -p "$S"; S=$(cd "$S"; pwd)
 export CGO_ENABLED=0 GOARCH=amd64
-for f in arcade apps; do
-  N=$([ $f = arcade ] && echo Arcade || echo MyApps); V=$(cat VERSION-$f); L="-s -w -X main.face=$f -X main.version=$V -X main.essai=$ESSAI"
+for f in arcade; do
+  N=Arcade; V=$(cat VERSION-$f); L="-s -w -X main.version=$V -X main.essai=$ESSAI"
   python3 - "$T" $f $N $V <<'P'
 import struct,sys
 T,f,N,V=sys.argv[1:]; p=open(f'icone-{f}.png','rb').read(); open(T+'/i.ico','wb').write(struct.pack('<HHH',0,1,1)+struct.pack('<BBBBHHII',0,0,0,0,1,32,len(p),22)+p)

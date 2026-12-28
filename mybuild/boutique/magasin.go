@@ -33,6 +33,7 @@ type Paquet struct {
 	Url, Sha, Format, Exe, Present                         string
 	Taille                                                 int64
 	Site, Phrase                                           string // application web : une fenêtre faite sur place
+	Appli                                                  bool   // une application, pas un jeu
 }
 
 // Installe : un jeu ou une application posé sur cet ordinateur.
@@ -49,6 +50,7 @@ type Installe struct {
 	Image   string    `json:"image"`
 	Couleur string    `json:"couleur"`
 	Emoji   string    `json:"emoji"`
+	Appli   bool      `json:"appli,omitempty"` // une application, pas un jeu
 	Vise    string    `json:"vise,omitempty"` // empreinte de la version à installer, si elle est plus récente
 }
 type Reglages struct {
@@ -122,6 +124,7 @@ type Tache struct {
 	Vitesse int64  `json:"vitesse"`
 	Maj     bool   `json:"maj"`
 	Image   string `json:"image"`
+	Appli   bool   `json:"appli,omitempty"`
 	stop    context.CancelFunc
 }
 type file struct {
@@ -162,7 +165,7 @@ func (m *file) ajoute(id, lieu string) error {
 			return nil
 		}
 	}
-	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil, Image: p.Image})
+	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil, Image: p.Image, Appli: p.Appli})
 	m.note()
 	go m.suite()
 	return nil
@@ -231,7 +234,7 @@ func (m *file) annule(id string) {
 			if t.stop != nil {
 				t.stop()
 			}
-			l := lieuDe(t.Lieu)
+			l := lieuDe(t.Lieu, t.Appli)
 			m.l = slices.DeleteFunc(m.l, func(x *Tache) bool { return x == t })
 			go func() {
 				time.Sleep(600 * time.Millisecond)
@@ -271,9 +274,21 @@ func occupe() bool {
 	return magasin.cours != nil || len(parties.m) > 0
 }
 
+// estAppli : une application Foxcyan, ou un jeu de PowerUp. Leurs identifiants ne se ressemblent pas : le catalogue des applications fait foi.
+func estAppli(id string) bool {
+	etat.Lock()
+	i := etat.Installes[id]
+	etat.Unlock()
+	if i != nil {
+		return i.Appli
+	}
+	c, err := litCatalogue()
+	return err == nil && slices.ContainsFunc(c.Applis, func(a Appli) bool { return a.Id == id })
+}
+
 // trouve demande au serveur ce qu'il faut télécharger. La page ne donne qu'un identifiant : jamais une adresse.
 func trouve(id string) (*Paquet, error) {
-	if !arcade() {
+	if estAppli(id) {
 		c, err := litCatalogue()
 		if err != nil {
 			return nil, err
@@ -283,7 +298,7 @@ func trouve(id string) (*Paquet, error) {
 				return a.paquet()
 			}
 		}
-		return nil, errors.New("Cette application n’est plus dans MyApps.")
+		return nil, errors.New("Cette application n’est plus dans Arcade.")
 	}
 	b, err := relaie("fiche", map[string]string{"pub": id})
 	if err != nil {
@@ -312,7 +327,15 @@ func (j carteJeu) paquet() (*Paquet, error) {
 	return &Paquet{Id: j.Pub, Titre: j.Titre, Version: j.Version, Auteur: j.Auteur, Image: j.Image, Couleur: j.Couleur, Emoji: j.Emoji, Url: x.Url, Sha: x.Sha, Taille: x.Taille, Format: "zip", Cat: "Game"}, nil
 }
 
-func lieuDe(l string) string {
+// lieuDe : le disque choisi. Les jeux et les applications y ont chacun leur dossier.
+func lieuDe(l string, appli bool) string {
+	if d := lieuJeux(l); !appli {
+		return d
+	} else {
+		return filepath.Join(filepath.Dir(d), "Applications")
+	}
+}
+func lieuJeux(l string) string {
 	if l == "" {
 		etat.Lock()
 		l = etat.Reglages.Lieu
@@ -336,7 +359,7 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 	etat.Lock()
 	avant := etat.Installes[t.Id]
 	etat.Unlock()
-	lieu := lieuDe(t.Lieu)
+	lieu := lieuDe(t.Lieu, p.Appli)
 	if avant != nil {
 		lieu = filepath.Dir(avant.Dossier)
 	}
@@ -392,7 +415,7 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 			}
 			if exe = p.Exe; exe == "" || !existe(filepath.Join(neuf, filepath.FromSlash(exe))) {
 				if exe = programme(neuf); exe == "" {
-					return errors.New("Je n’ai trouvé aucun programme à lancer dans ce jeu.")
+					return errors.New("Je n’ai trouvé aucun programme à lancer dedans.")
 				}
 			}
 			os.Remove(fic)
@@ -440,16 +463,16 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 		return errors.New("Impossible d’écrire dans " + lieu + ".")
 	}
 	os.RemoveAll(vieux)
-	i := &Installe{Id: p.Id, Titre: p.Titre, Version: p.Version, Sha: p.empreinte(), Dossier: but, Exe: filepath.ToSlash(exe), Taille: poids(but), Le: time.Now().UTC(), Auteur: p.Auteur, Image: p.Image, Couleur: p.Couleur, Emoji: p.Emoji}
+	i := &Installe{Id: p.Id, Titre: p.Titre, Version: p.Version, Sha: p.empreinte(), Dossier: but, Exe: filepath.ToSlash(exe), Taille: poids(but), Le: time.Now().UTC(), Auteur: p.Auteur, Image: p.Image, Couleur: p.Couleur, Emoji: p.Emoji, Appli: p.Appli}
 	etat.Lock()
 	etat.Installes[p.Id] = i
 	garde()
-	rac := etat.Reglages.Raccourcis || !arcade()
+	rac := etat.Reglages.Raccourcis || p.Appli
 	etat.Unlock()
 	if rac {
 		menuPour(i, p)
 	}
-	if arcade() && jetonCompte() != "" {
+	if !p.Appli && jetonCompte() != "" {
 		envois.Add(1)
 		go func() { defer envois.Done(); relaie("range", map[string]string{"pub": p.Id, "op": "garde"}) }()
 	}
@@ -726,7 +749,7 @@ func nomDossier(t, id string) string {
 	return t
 }
 
-// ---- MyApps : le catalogue
+// ---- les applications
 
 type Appli struct {
 	Id, Nom, Phrase, Texte, Cat, Icone, Version, Date, Nouveautes, Auteur, Genre, Url, Page string
@@ -740,7 +763,7 @@ type Appli struct {
 type Catalogue struct{ Applis []Appli }
 
 func (a *Appli) paquet() (*Paquet, error) {
-	p := &Paquet{Id: a.Id, Titre: a.Nom, Version: a.Version, Auteur: a.Auteur, Image: a.Icone, Phrase: a.Phrase, Cat: map[string]string{"creer": "Development", "jeux": "Game"}[a.Cat]}
+	p := &Paquet{Appli: true, Id: a.Id, Titre: a.Nom, Version: a.Version, Auteur: a.Auteur, Image: a.Icone, Phrase: a.Phrase, Cat: map[string]string{"creer": "Development", "jeux": "Game"}[a.Cat]}
 	if a.Genre == "web" {
 		if !sur(a.Url) {
 			return nil, errors.New("Cette application n’a pas une adresse valable.")
@@ -791,7 +814,7 @@ func brutCatalogue() ([]byte, error) {
 	if b, e := os.ReadFile(p); e == nil {
 		return b, nil
 	}
-	return nil, errors.New("Le magasin ne répond pas. Vérifie ta connexion.")
+	return nil, errors.New("Les applications ne répondent pas. Vérifie ta connexion.")
 }
 func litCatalogue() (*Catalogue, error) {
 	b, err := brutCatalogue()
@@ -802,42 +825,48 @@ func litCatalogue() (*Catalogue, error) {
 	return &c, json.Unmarshal(b, &c)
 }
 
-// catalogueUI : ce que montre le magasin. Au passage, les mises à jour sont repérées, et lancées si la personne le veut.
-func catalogueUI() (any, error) {
-	type neuf struct{ id, sha string }
-	var l []neuf
-	var o any
-	if arcade() {
-		b, err := relaieLu("vitrine", nil, "vitrine")
-		if err != nil {
-			return nil, err
-		}
-		o = b
-		var v struct{ Jeux []carteJeu }
-		json.Unmarshal(b, &v)
-		for _, j := range v.Jeux {
-			if p, err := j.paquet(); err == nil {
-				l = append(l, neuf{j.Pub, p.Sha})
-			}
-		}
-	} else {
-		b, err := brutCatalogue()
-		if err != nil {
-			return nil, err
-		}
-		o = json.RawMessage(b)
-		var c Catalogue
-		json.Unmarshal(b, &c)
-		for _, a := range c.Applis {
-			if p, err := a.paquet(); err == nil {
-				l = append(l, neuf{a.Id, p.empreinte()})
-			}
+type empreinteDe struct{ id, sha string }
+
+// catalogueJeux et catalogueApplis : ce que montre le magasin.
+func catalogueJeux() (any, error) {
+	b, err := relaieLu("vitrine", nil, "vitrine")
+	if err != nil {
+		return nil, err
+	}
+	var v struct{ Jeux []carteJeu }
+	json.Unmarshal(b, &v)
+	var l []empreinteDe
+	for _, j := range v.Jeux {
+		if p, err := j.paquet(); err == nil {
+			l = append(l, empreinteDe{j.Pub, p.Sha})
 		}
 	}
+	repere(l, false)
+	return b, nil
+}
+func catalogueApplis() (any, error) {
+	b, err := brutCatalogue()
+	if err != nil {
+		return nil, err
+	}
+	var c Catalogue
+	json.Unmarshal(b, &c)
+	var l []empreinteDe
+	for _, a := range c.Applis {
+		if p, err := a.paquet(); err == nil {
+			l = append(l, empreinteDe{a.Id, p.empreinte()})
+		}
+	}
+	repere(l, true)
+	return json.RawMessage(b), nil
+}
+
+// repere note les mises à jour, et les lance si la personne le veut.
+func repere(l []empreinteDe, appli bool) {
 	etat.Lock()
 	var maj []string
 	for _, n := range l {
-		if i := etat.Installes[n.id]; i != nil {
+		if i := etat.Installes[n.id]; i != nil && i.Appli == appli {
 			if i.Vise = ""; i.Sha != n.sha {
 				i.Vise = n.sha
 				maj = append(maj, n.id)
@@ -854,7 +883,6 @@ func catalogueUI() (any, error) {
 			}
 		}
 	}
-	return o, nil
 }
 
 // faisFenetre fabrique, sur place, le programme qui ouvre une application web dans sa propre fenêtre.
@@ -904,7 +932,7 @@ func menuPour(i *Installe, p *Paquet) {
 			ic = b
 		}
 	}
-	if arcade() {
+	if !p.Appli {
 		moi, err := os.Executable()
 		if err == nil {
 			ajouteMenu(i.Id, i.Titre, "Jouer à "+i.Titre, moi, []string{"--lance", i.Id}, ic, "Game", "")
@@ -1009,9 +1037,7 @@ func etatUI() any {
 	t, _ := json.Marshal(etat.Temps)
 	o["installes"], o["temps"], o["reglages"] = json.RawMessage(b), json.RawMessage(t), etat.Reglages
 	etat.Unlock()
-	if !arcade() {
-		o["presentes"] = presentes()
-	}
+	o["presentes"] = presentes()
 	soi.Lock()
 	o["neuve"] = soi.pret
 	soi.Unlock()
@@ -1019,7 +1045,7 @@ func etatUI() any {
 	return o
 }
 
-// presentes : les applications déjà là sans être passées par MyApps, dans FoxcyanOS ou installées à la main.
+// presentes : les applications déjà là sans être passées par Arcade, dans FoxcyanOS ou installées à la main.
 func presentes() map[string]bool {
 	o := map[string]bool{}
 	catLu.Lock()

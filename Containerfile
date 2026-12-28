@@ -9,7 +9,7 @@ COPY mybuild /mybuild
 RUN apt-get update -qq && apt-get install -yqq python3-pip >/dev/null && pip install --break-system-packages -q ziglang==0.14.1 && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/fabrique.sh && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/boutique/fabrique.sh /mybuild/sortie
 
 FROM ${BASE}
-COPY --from=mybuild --chmod=755 /mybuild/sortie/mybuild /mybuild/sortie/myapps /mybuild/sortie/arcade /usr/bin/
+COPY --from=mybuild --chmod=755 /mybuild/sortie/mybuild /mybuild/sortie/arcade /usr/bin/
 ARG EDITION="foxcyanos"
 ARG REGISTRE="ghcr.io/foxy83"
 ARG VERSION="0.7"

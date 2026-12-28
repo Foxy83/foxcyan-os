@@ -1,4 +1,4 @@
-// Arcade (les jeux de PowerUp) et MyApps (le magasin d'applications) : le même programme, avec deux visages.
+// Arcade : les jeux de PowerUp et les applications Foxcyan, dans un seul magasin.
 package main
 
 import (
@@ -24,7 +24,6 @@ import (
 )
 
 var (
-	face    = "arcade" // fixé à la fabrication : arcade ou apps
 	version = "1.0.0"
 	essai   = "" // « oui » dans la version d'essai : les adresses viennent de l'environnement
 )
@@ -35,22 +34,10 @@ var ui embed.FS
 //go:embed icone-arcade.png
 var icArcade []byte
 
-//go:embed icone-apps.png
-var icApps []byte
-
-func arcade() bool { return face == "arcade" }
-func nomAppli() string {
-	if arcade() {
-		return "Arcade"
-	}
-	return "MyApps"
-}
+func nomAppli() string { return "Arcade" }
 func idAppli() string { return "fr.foxcyan." + nomAppli() }
 func icone() []byte {
-	if arcade() {
-		return icArcade
-	}
-	return icApps
+	return icArcade
 }
 
 var basePowerup, baseApps = "https://powerup.foxcyan.fr", "https://apps.foxcyan.fr"
@@ -81,7 +68,7 @@ func main() {
 				lance = args[1]
 			}
 		default:
-			if u, err := url.Parse(args[0]); err == nil && u.Scheme == strings.ToLower(nomAppli()) {
+			if u, err := url.Parse(args[0]); err == nil && (u.Scheme == "arcade" || u.Scheme == "myapps") {
 				lance = strings.Trim(u.Opaque+u.Host+u.Path, "/")
 			}
 		}
@@ -256,7 +243,7 @@ func service(jeton, hote string, vu func()) http.Handler {
 				return
 			}
 			if n == "index.html" {
-				b = bytes.ReplaceAll(bytes.ReplaceAll(b, []byte("@NOM@"), []byte(nomAppli())), []byte("@FACE@"), []byte(face))
+				b = bytes.ReplaceAll(b, []byte("@NOM@"), []byte(nomAppli()))
 			}
 			w.Header().Set("Content-Type", g)
 			w.Header().Set("Content-Security-Policy", "default-src 'none'; script-src 'self'; style-src 'self'; font-src 'self'; img-src 'self' data: "+basePowerup+" "+baseApps+" https://account.foxcyan.fr; connect-src 'self'; frame-src "+basePowerup+"; form-action 'none'; base-uri 'none'; frame-ancestors 'none'")
@@ -315,16 +302,12 @@ func repond(a string, q *demandeUI) (any, error) {
 		}
 		return nil, fmt.Errorf("Ce lien ne vient pas de Foxcyan.")
 	case "catalogue":
-		return catalogueUI()
+		return catalogueJeux()
+	case "applis":
+		return catalogueApplis()
 	case "fiche", "biblio":
-		if !arcade() {
-			break
-		}
 		return relaieLu(a, map[string]any{"pub": q.Id}, a+q.Id)
 	case "range", "note":
-		if !arcade() {
-			break
-		}
 		return relaie(a, map[string]any{"pub": q.Id, "op": q.Op, "note": q.Note, "texte": q.Texte})
 	case "partie":
 		return partieUI(q.Id)

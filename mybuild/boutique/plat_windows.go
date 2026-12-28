@@ -76,7 +76,7 @@ type Lieu struct {
 
 // lieux : le dossier de l'utilisateur, puis les autres disques fixes.
 func lieux() []Lieu {
-	sous := map[bool]string{true: "Jeux", false: "Applications"}[arcade()]
+	sous := "Jeux"
 	a := filepath.Join(os.Getenv("LOCALAPPDATA"), "Foxcyan", sous)
 	if x := os.Getenv("BOUTIQUE_DOSSIER"); essai == "oui" && x != "" {
 		a = filepath.Join(x, sous)

@@ -45,7 +45,7 @@ func lance(id string) error {
 	i := etat.Installes[id]
 	etat.Unlock()
 	if i == nil {
-		if arcade() {
+		if !estAppli(id) {
 			return lanceWeb(id)
 		}
 		if c, err := litCatalogue(); err == nil {
@@ -81,7 +81,7 @@ func lance(id string) error {
 	if t != nil && t.Id == id {
 		return errors.New(i.Titre + " est en train de se mettre à jour.")
 	}
-	if !arcade() { // une application vit sa vie, sans lien avec le magasin
+	if i.Appli { // une application vit sa vie, sans lien avec le magasin
 		c := exec.Command(exe)
 		c.Dir = i.Dossier
 		detache(c)
@@ -197,9 +197,7 @@ func note(id string, s int64, debut bool) {
 	t.Dernier = time.Now().UTC()
 	garde()
 	etat.Unlock()
-	if arcade() {
-		envoie("joue", map[string]any{"pub": id, "secondes": s, "debut": debut})
-	}
+	envoie("joue", map[string]any{"pub": id, "secondes": s, "debut": debut})
 }
 
 // ---- envois au compte : gardés sur l'ordinateur tant que la connexion manque
