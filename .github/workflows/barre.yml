@@ -11,5 +11,5 @@ jobs:
           $l = $w.CreateShortcut("$t\MySurf.lnk"); $l.TargetPath = "C:\Windows\notepad.exe"; $l.Save(); $p = Start-Process -Wait -PassThru .\i.exe "/S"; "installation : $($p.ExitCode)"
           function lit($f) { $s = New-Object -ComObject Shell.Application; $i = $s.NameSpace((Split-Path $f)).ParseName((Split-Path $f -Leaf)); "$(Split-Path $f -Leaf) : id=[$($i.ExtendedProperty('System.AppUserModel.ID'))] cible=[$($w.CreateShortcut($f).TargetPath)]" }
           $m = "$env:APPDATA\Microsoft\Windows\Start Menu\Programs"; $tous = @("$t\MySurf.lnk", "$m\MySurf.lnk", "$env:USERPROFILE\Desktop\MySurf.lnk") + (Get-ChildItem "$m\Foxcyan\*.lnk").FullName; "avant"; $tous | % { lit $_ }
-          Start-Process "$env:LOCALAPPDATA\Programs\MySurf\mysurf.exe"; Start-Sleep 60; "après"; $tous | % { lit $_ }
+          pip install -q setuptools marionette_driver; python d.py;  "après"; $tous | % { lit $_ }
           Get-Process mysurf | ? { $_.MainWindowHandle -ne 0 } | % { "fenêtre « $($_.MainWindowTitle) »" }
