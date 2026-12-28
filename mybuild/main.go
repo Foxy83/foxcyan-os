@@ -30,7 +30,7 @@ import (
 	"foxcyan/mybuild/fenetre"
 )
 
-const version = "2.0.1"
+const version = "2.1.0"
 
 //go:embed ui
 var ui embed.FS
@@ -219,6 +219,9 @@ func service(jeton, hote string, vu func()) http.Handler {
 			Id                   int64
 			Fait                 string
 			Drive, Licence       bool
+			Git                  string
+			Public               bool
+			Choix                *Choix
 			Fiche                fabrique.Fiche
 		}
 		a := strings.TrimPrefix(r.URL.Path, "/api/")
@@ -242,7 +245,7 @@ func service(jeton, hote string, vu func()) http.Handler {
 		}
 		switch a {
 		case "etat":
-			o := map[string]any{"version": version, "systeme": ici, "menu": menuFait(), "sortie": filepath.Join(telechargements(), "MyBuild")}
+			o := map[string]any{"version": version, "systeme": ici, "menu": menuFait(), "sortie": dossierSortie(), "choix": choix()}
 			compte.Lock()
 			o["compte"] = map[string]any{"relie": compte.c.Jeton != "", "pseudo": compte.c.Pseudo, "nom": compte.c.Nom, "avatar": compte.c.Avatar, "code": compte.code, "erreur": compte.err}
 			compte.Unlock()
@@ -346,7 +349,17 @@ func service(jeton, hote string, vu func()) http.Handler {
 				rate(w, "Choisis une icône.")
 				return
 			}
+			if q.Git = strings.TrimSpace(q.Git); q.Git != "" && jetonLa() { // le nom du dépôt est vérifié avant de fabriquer
+				var o any
+				if err := mygit("projet", map[string]any{"nom": q.Git, "fiche": f, "verifie": true}, &o); err != nil {
+					rate(w, err.Error())
+					return
+				}
+			} else {
+				q.Git = ""
+			}
 			n := nouveau(Depot{Proprio: "local", Nom: f.Titre, Branche: f.Url})
+			n.Git, n.gitPublic = q.Git, q.Public
 			ctx, stop := context.WithTimeout(context.Background(), time.Hour)
 			n.Etat, n.Site, n.arrete, n.Drive = "compile", true, stop, q.Drive && jetonLa()
 			os.MkdirAll(n.dossier, 0o755)
@@ -407,6 +420,21 @@ func service(jeton, hote string, vu func()) http.Handler {
 				return
 			}
 			dit(w, p)
+		case "choisis": // une fenêtre pour choisir où ranger
+			if err := changeDossier(); err != nil {
+				rate(w, err.Error())
+				return
+			}
+			dit(w, dossierSortie())
+		case "choix": // les cases, retenues pour la prochaine fois ; le dossier ne se change que par la fenêtre
+			c := choix()
+			if q.Choix == nil {
+				c.Dossier = ""
+			} else {
+				c.Cloud, c.Git, c.Public = q.Choix.Cloud, q.Choix.Git, q.Choix.Public
+			}
+			gardeChoix(c)
+			dit(w, dossierSortie())
 		case "montre": // le dossier d'une ancienne compilation
 			for _, f := range faits() {
 				if f.Id == q.Fait && existe(f.Dossier) {
@@ -567,7 +595,7 @@ func recupere(ctx context.Context, id int64) (string, error) {
 	defer r.Body.Close()
 	_, m, _ := mime.ParseMediaType(r.Header.Get("Content-Disposition"))
 	n := fabrique.NomFichier(filepath.Base(m["filename"]))
-	d := filepath.Join(telechargements(), "MyBuild")
+	d := dossierSortie()
 	os.MkdirAll(d, 0o755)
 	p := filepath.Join(d, n)
 	for i := 2; existe(p); i++ {

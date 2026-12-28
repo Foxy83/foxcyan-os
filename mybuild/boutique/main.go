@@ -93,7 +93,7 @@ func main() {
 	lisEtat()
 	lisCompte()
 	go majCompte()
-	go majSoi()
+	go demarreSoi(lance == "")
 	var dernier atomic.Int64
 	dernier.Store(time.Now().Add(2 * time.Minute).Unix())
 	go http.Serve(e, service(jeton, hote, func() { dernier.Store(time.Now().Add(90 * time.Second).Unix()) }))
@@ -208,6 +208,8 @@ type demandeUI struct {
 	Code, Titre                        string
 	Data                               json.RawMessage
 	Reglages                           *Reglages
+	Nom                                string
+	Etagere                            int64
 }
 
 // service : l'interface. Elle ne répond qu'à cet ordinateur, et seulement à la page qui connaît le jeton.
@@ -309,6 +311,8 @@ func repond(a string, q *demandeUI) (any, error) {
 		return relaieLu(a, map[string]any{"pub": q.Id}, a+q.Id)
 	case "range", "note":
 		return relaie(a, map[string]any{"pub": q.Id, "op": q.Op, "note": q.Note, "texte": q.Texte})
+	case "etagere":
+		return relaie(a, map[string]any{"pub": q.Id, "op": q.Op, "nom": q.Nom, "etagere": q.Etagere})
 	case "partie":
 		return partieUI(q.Id)
 	case "partie_lis":
@@ -360,6 +364,11 @@ func repond(a string, q *demandeUI) (any, error) {
 		return nil, nil
 	case "menu":
 		return nil, installeSoi()
+	case "cherche": // le bouton « Rechercher des mises à jour »
+		chercheSoi()
+		catalogueJeux()
+		_, err := catalogueApplis()
+		return nil, err
 	case "relance":
 		return nil, relance()
 	}

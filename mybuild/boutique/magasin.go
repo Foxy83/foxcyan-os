@@ -177,7 +177,7 @@ func (m *file) ajoute(id, lieu, v string) error {
 			return nil
 		}
 	}
-	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil, Image: p.Image, Appli: p.Appli, Version: v})
+	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil || dejaLa(p.Present) != "", Image: p.Image, Appli: p.Appli, Version: v})
 	m.note()
 	go m.suite()
 	return nil
@@ -434,6 +434,16 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 		case "programme":
 			os.MkdirAll(neuf, 0o755)
 			exe = filepath.Base(p.Exe)
+			if x := dejaLa(p.Present); avant == nil && x != "" && runtime.GOOS == "windows" { // déjà là sans Arcade : on la met à jour sur place
+				defer os.Remove(fic)
+				if err := echange(fic, x); err != nil {
+					return errors.New("Ferme " + p.Titre + ", puis réessaie.")
+				}
+				dehors.Lock()
+				delete(dehors.perimees, p.Id)
+				dehors.Unlock()
+				return nil
+			}
 			if err := os.Rename(fic, filepath.Join(neuf, exe)); err != nil {
 				return errors.New("Impossible d’écrire dans " + lieu + ".")
 			}
@@ -448,6 +458,9 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 			if err := executeInstalleur(x); err != nil {
 				return errors.New("L’installation de " + p.Titre + " n’est pas allée au bout.")
 			}
+			dehors.Lock()
+			delete(dehors.perimees, p.Id)
+			dehors.Unlock()
 			return nil // l'application s'est rangée elle-même : on la reconnaît à son programme
 		default:
 			return errors.New("Ce format n’est pas reconnu. Mets " + nomAppli() + " à jour.")
@@ -901,6 +914,7 @@ func catalogueApplis() (any, error) {
 		}
 	}
 	repere(l, true)
+	repereDehors(&c)
 	return json.RawMessage(b), nil
 }
 
@@ -989,55 +1003,6 @@ func menuPour(i *Installe, p *Paquet) {
 	ajouteMenu(i.Id, i.Titre, p.Phrase, filepath.Join(i.Dossier, filepath.FromSlash(i.Exe)), nil, ic, p.Cat, cl)
 }
 
-// majSoi met à jour ce programme lui-même. Dans FoxcyanOS, c'est la mise à jour du système qui s'en charge.
-var soi struct {
-	sync.Mutex
-	pret, neuve string
-}
-
-func majSoi() {
-	for ; ; time.Sleep(6 * time.Hour) {
-		moi, err := os.Executable()
-		if err != nil || moi != cheminSoi() || existe(filepath.Join(filepath.Dir(moi), ".foxcyan")) {
-			return
-		}
-		c, err := litCatalogue()
-		if err != nil {
-			continue
-		}
-		for _, a := range c.Applis {
-			if a.Id != strings.ToLower(nomAppli()) || !plusRecent(a.Version, version) {
-				continue
-			}
-			p, err := a.paquet()
-			if err != nil || p.Format != "programme" || !sur(p.Url) || len(p.Sha) != 64 {
-				continue
-			}
-			f := filepath.Join(dossier(), "neuf.part")
-			if telecharge(context.Background(), p, f, func(int64, int64) {}) != nil {
-				continue
-			}
-			os.Remove(moi + ".ancien")
-			if os.Rename(moi, moi+".ancien") != nil {
-				continue
-			}
-			b, err := os.ReadFile(f)
-			if err == nil {
-				err = os.WriteFile(moi, b, 0o755)
-			}
-			os.Remove(f)
-			if err != nil {
-				os.Remove(moi)
-				os.Rename(moi+".ancien", moi)
-				continue
-			}
-			soi.Lock()
-			soi.pret = a.Version
-			soi.Unlock()
-			return
-		}
-	}
-}
 func plusRecent(a, b string) bool {
 	x, y := strings.Split(a, "."), strings.Split(b, ".")
 	for i := 0; i < max(len(x), len(y)); i++ {
@@ -1082,8 +1047,19 @@ func etatUI() any {
 	etat.Unlock()
 	o["presentes"] = presentes()
 	soi.Lock()
-	o["neuve"] = soi.pret
+	m := map[string]any{"etat": soi.etat, "neuve": soi.neuve, "fait": soi.fait, "total": soi.total, "dit": soi.dit, "force": soi.force && soi.etat != "erreur", "systeme": !soiPossible()}
+	if !soi.quand.IsZero() {
+		m["quand"] = soi.quand
+	}
 	soi.Unlock()
+	o["soi"] = m
+	dehors.Lock()
+	x := map[string]string{}
+	for k, v := range dehors.perimees {
+		x[k] = v
+	}
+	dehors.Unlock()
+	o["perimees"] = x
 	o["menu"] = soiInstalle()
 	return o
 }

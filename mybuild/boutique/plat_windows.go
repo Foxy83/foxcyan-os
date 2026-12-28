@@ -194,7 +194,7 @@ func installeSoi() error {
 }
 func relance() error {
 	os.Remove(filepath.Join(dossier(), "ouvert"))
-	if err := exec.Command(cheminSoi()).Start(); err != nil {
+	if err := exec.Command(moiMeme).Start(); err != nil {
 		return err
 	}
 	magasin.stoppe()

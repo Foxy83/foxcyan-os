@@ -213,7 +213,7 @@ func ficheSoi(exe string) string {
 	return "[Desktop Entry]\nType=Application\nName=" + nomAppli() + "\nComment=" + p + "\nExec=" + entre(exe) + " %u\nIcon=" + idAppli() + "\nTerminal=false\nStartupWMClass=" + idAppli() + "\nCategories=" + c + "\nMimeType=x-scheme-handler/" + strings.ToLower(nomAppli()) + ";\n"
 }
 func relance() error {
-	c := exec.Command("sh", "-c", `sleep 1; exec "$0"`, cheminSoi())
+	c := exec.Command("sh", "-c", `sleep 1; exec "$0"`, moiMeme)
 	detache(c)
 	os.Remove(filepath.Join(dossier(), "ouvert"))
 	if err := c.Start(); err != nil {

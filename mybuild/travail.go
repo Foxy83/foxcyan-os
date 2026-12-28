@@ -43,8 +43,11 @@ type Travail struct {
 	Sortie    string    `json:"sortie"`
 	Drive     bool      `json:"drive"` // copie demandée dans MyCloud
 	LienDrive string    `json:"lienDrive"`
-	Souci     string    `json:"souci"` // réussi, mais quelque chose n'a pas suivi
-	Site      bool      `json:"site"`
+	Git       string    `json:"git"` // nom du dépôt MyGit à créer ou à mettre à jour
+	LienGit   string    `json:"lienGit"`
+	gitPublic bool
+	Souci     string `json:"souci"` // réussi, mais quelque chose n'a pas suivi
+	Site      bool   `json:"site"`
 	sha       string
 	fiche     *fabrique.Fiche
 	icone     string
@@ -241,14 +244,14 @@ func sansCouleur(s string) string {
 	return strings.ToValidUTF8(b.String(), "?")
 }
 
-// range_ copie les programmes obtenus dans Téléchargements/MyBuild/<projet>.
+// range_ copie les programmes obtenus dans le dossier choisi, sinon Téléchargements/MyBuild, chaque projet à part.
 func (t *Travail) range_(l []string, cible string) ([]string, error) {
 	if len(l) == 0 {
 		return nil, errors.New("La compilation a réussi, mais elle n’a produit aucun programme. Ce projet est peut-être une bibliothèque.")
 	}
-	d := filepath.Join(telechargements(), "MyBuild", fabrique.NomFichier(t.Depot.Nom))
+	d := filepath.Join(dossierSortie(), fabrique.NomFichier(t.Depot.Nom))
 	if err := os.MkdirAll(d, 0o755); err != nil {
-		return nil, fmt.Errorf("Impossible d’écrire dans %s.", d)
+		return nil, fmt.Errorf("Impossible d’écrire dans %s. Le disque est-il branché ?", d)
 	}
 	t.mu.Lock()
 	t.Sortie = d

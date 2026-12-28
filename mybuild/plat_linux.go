@@ -1,6 +1,7 @@
 package main
 
 import (
+	"errors"
 	"os"
 	"os/exec"
 	"path/filepath"
@@ -70,3 +71,19 @@ func secours(u string) { ouvre(u) }
 // Sur Linux, le fichier n'est lisible que par son propriétaire, et les projets compilés ne voient pas le dossier personnel.
 func fermeSecret(b []byte) ([]byte, error) { return b, nil }
 func ouvreSecret(b []byte) ([]byte, error) { return b, nil }
+
+// choisitDossier ouvre la fenêtre du bureau. Une chaîne vide : la personne a renoncé.
+func choisitDossier(titre string) (string, error) {
+	for _, a := range [][]string{{"kdialog", "--title", titre, "--getexistingdirectory", os.Getenv("HOME")}, {"zenity", "--file-selection", "--directory", "--title=" + titre}} {
+		q, err := exec.LookPath(a[0])
+		if err != nil {
+			continue
+		}
+		b, err := exec.Command(q, a[1:]...).Output()
+		if err != nil {
+			return "", nil
+		}
+		return strings.TrimRight(string(b), "\n"), nil
+	}
+	return "", errors.New("Il manque « kdialog » ou « zenity » pour choisir un dossier.")
+}

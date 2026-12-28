@@ -246,7 +246,8 @@ type Fait struct {
 	Fichiers []Fichier       `json:"fichiers"`
 	Fiche    *fabrique.Fiche `json:"fiche"`
 	Icone    string          `json:"icone"`
-	Ici      bool            `json:"ici"` // les fichiers sont toujours là
+	Git      string          `json:"git,omitempty"` // la page du dépôt MyGit
+	Ici      bool            `json:"ici"`           // les fichiers sont toujours là
 }
 
 var verrouFaits sync.Mutex
@@ -286,9 +287,16 @@ func (t *Travail) note(ctx context.Context) error {
 	if t.fiche != nil {
 		f.Titre, f.Version = t.fiche.Titre, t.fiche.Version
 	}
+	var rate error
+	if t.Git != "" && t.fiche != nil && jeton() != "" {
+		if rate = t.versGit(ctx); rate != nil {
+			rate = errors.New("Ton appli est prête, mais pas sur MyGit : " + rate.Error())
+		}
+		f.Git = t.LienGit
+	}
 	gardeFaits(append([]Fait{f}, faits()...))
 	if jeton() == "" {
-		return nil
+		return rate
 	}
 	type envoi struct {
 		Nom       string `json:"nom"`
@@ -298,11 +306,11 @@ func (t *Travail) note(ctx context.Context) error {
 		Drive     int64  `json:"drive_id"`
 	}
 	var l []envoi
-	var rate error
+	cloudRate := false
 	for i := range t.Fichiers {
 		x := t.Fichiers[i]
 		e := envoi{x.Nom, x.Cible, x.Taille, x.Empreinte, 0}
-		if t.Drive && rate == nil && !(x.Cible == "linux" && len(t.Fichiers) > 1 && filepath.Ext(x.Nom) == "") {
+		if t.Drive && !cloudRate && !(x.Cible == "linux" && len(t.Fichiers) > 1 && filepath.Ext(x.Nom) == "") {
 			t.etape("Copie de " + x.Nom + " dans MyCloud")
 			g, err := os.Open(filepath.Join(t.Sortie, x.Nom))
 			if err == nil {
@@ -323,13 +331,15 @@ func (t *Travail) note(ctx context.Context) error {
 					t.dis("✓ Dans MyCloud : " + j.Dossier + " / " + x.Nom)
 				}
 			}
-			rate = err
+			if err != nil {
+				cloudRate, rate = true, err
+			}
 		}
 		l = append(l, e)
 	}
 	d := map[string]any{"depot": f.Depot, "sha": f.Sha, "titre": f.Titre, "version": f.Version, "fichiers": l}
 	if t.fiche != nil {
-		d["fiche"] = map[string]any{"fiche": t.fiche, "icone": t.icone}
+		d["fiche"] = map[string]any{"fiche": t.fiche, "icone": t.icone, "git": f.Git}
 	}
 	var o any
 	if err := mygit("note", d, &o); err != nil && rate == nil {

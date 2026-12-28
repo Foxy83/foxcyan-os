@@ -38,12 +38,13 @@ const Atelier = (() => {
           h('h4', null, 'Sur Android, l’appli peut demander'), h('div', { class: 'at-bs' }, perm('camera', 'L’appareil photo'), perm('micro', 'Le micro'), perm('position', 'La position')),
           h('div', { class: 'at-l' }, h('label', { class: 'at-f' }, h('span', null, 'Écran du téléphone'), orient), champ('largeur', 'Largeur de la fenêtre', { inputmode: 'numeric' }), champ('hauteur', 'Hauteur de la fenêtre', { inputmode: 'numeric' })))),
         h('aside', { class: 'at-vue', 'aria-hidden': 'true' }, tel, acc)),
-      souci, h('div', { class: 'at-fin' }, P.compte() ? h('label', { class: 'at-dr' }, drive, h('span', null, 'Garder une copie dans MyCloud')) : h('p', { class: 'at-dr' }, P.invite ? P.invite() : null), go));
+      souci, P.range ? P.range.vue : null, h('div', { class: 'at-fin' }, P.range ? h('span') : P.compte() ? h('label', { class: 'at-dr' }, drive, h('span', null, 'Garder une copie dans MyCloud')) : h('p', { class: 'at-dr' }, P.invite ? P.invite() : null), go));
     const scene = h('div', { class: 'at-scene', hidden: true }), racine = h('div', { class: 'at' }, form, scene);
 
     function suit(k) {
       if (k === 'url' || k === 'titre') if (!idMain) { D.id = identifiant(D.url, D.titre); C.id.value = D.id; }
       if (!perso && ['titre', 'fond', undefined].includes(k)) icone = lettre(D.titre, D.fond);
+      if (P.range && k !== 'fond') P.range.nom(D.titre);
       for (const i of [vueIc, telIc, acc.querySelector('img')]) i.src = icone; telNom.textContent = acc.querySelector('b').textContent = D.titre || 'Mon appli'; tel.style.background = D.fond; tel.classList.toggle('clair', lum(D.fond) > 0.55); acc.querySelector('div').style.background = D.fond;
     }
     async function lis(force) {
@@ -52,12 +53,12 @@ const Atelier = (() => {
       catch (e) { if (lu === u) { etat.className = 'at-etat'; etat.textContent = e.message; } }
     }
     async function lance() {
-      if (occupe) return; const c = cibles.filter(x => x[0].checked).map(x => x[0].value); dit(''); await lis(); if (!D.url) return dit('Colle l’adresse du site.'); if (!D.titre.trim()) { C.titre.focus(); return dit('Donne un nom à ton appli.'); } if (!/^\d{1,5}(\.\d{1,5}){0,3}$/.test(D.version)) { C.version.focus(); return dit('La version s’écrit avec des chiffres et des points, par exemple 1.0.0'); } if (!c.length) return dit('Choisis au moins un système.');
+      if (occupe) return; const c = cibles.filter(x => x[0].checked).map(x => x[0].value); dit(''); await lis(); if (!D.url) return dit('Colle l’adresse du site.'); if (!D.titre.trim()) { C.titre.focus(); return dit('Donne un nom à ton appli.'); } if (!/^\d{1,5}(\.\d{1,5}){0,3}$/.test(D.version)) { C.version.focus(); return dit('La version s’écrit avec des chiffres et des points, par exemple 1.0.0'); } if (!c.length) return dit('Choisis au moins un système.'); if (P.range) { const r = P.range.souci(); if (r) return dit(r); }
       if (!D.code) { D.code = 1; C.code.value = 1; } if (!D.id) { D.id = identifiant(D.url, D.titre); C.id.value = D.id; }
       occupe = true; go.disabled = true; const cv = h('canvas', { class: 'at-cube' }), mot = h('h2', { 'aria-live': 'polite' }, 'Je lis ' + D.titre), sous = h('p'), pc = h('b', { class: 'at-pc' }, '0 %'), arret = h('button', { type: 'button', onclick: () => P.arrete && P.arrete() }, 'Arrêter');
       scene.replaceChildren(cv, h('div', { class: 'at-mots' }, mot, sous, pc, P.arrete ? arret : null)); form.classList.add('part'); await new Promise(o => setTimeout(o, 260)); form.hidden = true; scene.hidden = false; scene.classList.add('la'); racine.scrollIntoView({ block: 'nearest' });
       const cube = Cube(cv, icone), t0 = performance.now(), DUREE = matchMedia('(prefers-reduced-motion:reduce)').matches ? 600 : 5200; let vrai = 0, pret = null, rate = null; const mots = [['Je lis ' + D.titre, 'Son nom, son icône et ses couleurs'], ...c.map(k => ['J’assemble la version ' + SYS[k][0], SYS[k][1]]), c.includes('android') ? ['Je signe ton appli', 'Avec ta clé, pour que ses mises à jour s’installent'] : ['Je vérifie les fichiers', 'Un par un']];
-      P.fabrique({ ...D, largeur: +D.largeur || 1200, hauteur: +D.hauteur || 800, code: +D.code || 1 }, icone, c, P.compte() && drive.checked, (k, texte) => { vrai = Math.max(vrai, k); if (texte) sous.dataset.t = texte; }).then(r => { pret = r; vrai = 1; }).catch(e => { rate = e; });
+      P.fabrique({ ...D, largeur: +D.largeur || 1200, hauteur: +D.hauteur || 800, code: +D.code || 1 }, icone, c, P.range ? P.range.lis() : P.compte() && drive.checked, (k, texte) => { vrai = Math.max(vrai, k); if (texte) sous.dataset.t = texte; }).then(r => { pret = r; vrai = 1; }).catch(e => { rate = e; });
       await new Promise(ok => { const pas = () => { const jeu = Math.min(1, (performance.now() - t0) / DUREE); let k = pret ? jeu : Math.min(jeu * 0.92, 0.2 + vrai * 0.75, 0.94); if (rate) return ok(); cube.va(k); pc.textContent = Math.round(k * 100) + ' %'; const m = mots[Math.min(mots.length - 1, Math.floor(k * mots.length))]; if (mot.textContent !== m[0]) mot.textContent = m[0]; const s = jeu >= 1 && !pret && sous.dataset.t || m[1]; if (sous.textContent !== s) sous.textContent = s; if (k >= 1) return ok(); setTimeout(pas, 60); }; pas(); });
       if (rate) { cube.stop(); scene.hidden = true; form.hidden = false; form.classList.remove('part'); occupe = false; go.disabled = false; return dit(rate.message); }
       while (!cube.fini) await new Promise(o => setTimeout(o, 60)); mot.textContent = D.titre + ' est prête'; sous.textContent = pret.phrase || ''; pc.remove(); arret.remove();
