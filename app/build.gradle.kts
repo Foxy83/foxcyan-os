@@ -9,10 +9,13 @@ android {
     buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }
     packaging { jniLibs { useLegacyPackaging = true } }
     androidResources { noCompress += listOf("bin", "ja"); localeFilters += listOf("fr", "en") }
+    testOptions { unitTests.isReturnDefaultValues = true }
     lint { checkReleaseBuilds = false; abortOnError = false }
     compileOptions { sourceCompatibility = JavaVersion.VERSION_17; targetCompatibility = JavaVersion.VERSION_17 }
 }
 dependencies {
+    testImplementation("junit:junit:4.13.2")
+    testImplementation("org.json:json:20250517")
     implementation("org.mozilla.geckoview:geckoview:$gecko")
     implementation("androidx.core:core:1.19.1")
     implementation("androidx.recyclerview:recyclerview:1.4.0")

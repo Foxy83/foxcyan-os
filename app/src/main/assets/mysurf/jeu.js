@@ -1,4 +1,4 @@
-/* Page du jeu : la même dans MySurf (même sans Internet) et sur surf.foxcyan.fr/jeu. Les scores vont dans MyDrive avec un Foxcyan ID. */
+/* Page du jeu : la même dans MySurf (même sans Internet) et sur surf.foxcyan.fr/jeu. Les scores vont dans MyCloud avec un Foxcyan ID. */
 (function () {
   'use strict';
   var $ = function (i) { return document.getElementById(i); }, ICI = location.protocol === 'moz-extension:', Q = new URLSearchParams(location.search), CADRE = Q.get('embed') === '1', defi = Math.max(0, Math.min(999999, parseInt(Q.get('s'), 10) || 0)), nom = (Q.get('p') || '').replace(/[<>]/g, '').slice(0, 40), nb = function (n) { return n.toLocaleString('fr-FR'); };
@@ -13,8 +13,8 @@
   function envoie(s) { return ICI ? pont('score', s) : api('score', { s: s }); }
   var relie = false;
   function dis(t, lien) { var e = $('etat'); e.textContent = t; if (lien) { var a = document.createElement('a'); a.textContent = lien[0]; a.href = lien[1] || '#'; if (lien[2]) a.onclick = function (x) { x.preventDefault(); lien[2](); }; e.append(' ', a); } }
-  function recu(j) { relie = true; L.record = Math.max(L.record, j.record || 0); L.attente = 0; garde(); J.record(L.record); affiche(); dis('Scores rangés dans MyDrive.'); }
-  function rate(e) { if (e && e.c === 'connexion' || /Foxcyan ID/.test(e && e.message || '')) dis('Scores gardés ici.', ICI ? ['Les garder dans MyDrive', '', function () { pont('connexion'); }] : ['Se connecter pour les garder dans MyDrive', '/auth/login.php?next=jeu/']); else dis('Hors ligne : ton score partira dans MyDrive au retour d’Internet.'); }
+  function recu(j) { relie = true; L.record = Math.max(L.record, j.record || 0); L.attente = 0; garde(); J.record(L.record); affiche(); dis('Scores rangés dans MyCloud.'); }
+  function rate(e) { if (e && e.c === 'connexion' || /Foxcyan ID/.test(e && e.message || '')) dis('Scores gardés ici.', ICI ? ['Les garder dans MyCloud', '', function () { pont('connexion'); }] : ['Se connecter pour les garder dans MyCloud', '/auth/login.php?next=jeu/']); else dis('Hors ligne : ton score partira dans MyCloud au retour d’Internet.'); }
   function affiche() { $('rec').textContent = (defi ? 'Défi' + (nom ? ' de ' + nom : '') + ' : ' + nb(defi) + '. ' : '') + (L.record ? 'Ton record : ' + nb(L.record) : 'Pas encore de record'); }
 
   var fini = 0, J = Renard($('jeu'), { record: L.record, graine: 1, surEtat: function () { $('msg').hidden = true; },

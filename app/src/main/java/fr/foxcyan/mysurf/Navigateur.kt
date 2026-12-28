@@ -78,6 +78,7 @@ class Navigateur : Activity() {
     private fun recoit(i: Intent?) {
         i ?: return
         if (i.hasExtra("notif")) { @Suppress("DEPRECATION") runCatching { i.getParcelableExtra<WebNotification>("notif")?.click() }; return }
+        if (ESSAI && i.hasExtra("essai")) { fond { android.util.Log.i("MySurf", "COOKIES " + Compte.texte(Compte.appel("https://httpbin.org/cookies")).replace("\n", " ")) }; return }
         val u = when (i.action) { Intent.ACTION_VIEW -> i.dataString; Intent.ACTION_SEND -> i.getStringExtra(Intent.EXTRA_TEXT)?.let { Regex("https?://\\S+").find(it)?.value ?: Adresse.de(it) }; Intent.ACTION_WEB_SEARCH -> i.getStringExtra("query")?.let { Adresse.de(it) }; else -> null } ?: return
         if (!Regex("^https?://", RegexOption.IGNORE_CASE).containsMatchIn(u)) return
         pages.toutFerme(); fermeSaisie(); val a = Onglets.actif; if (a != null && a.accueil && a.url == "" && !a.prive) { a.charge(u); Onglets.va(a) } else Onglets.neuf(false, u).externe()
@@ -92,7 +93,7 @@ class Navigateur : Activity() {
         if (Build.VERSION.SDK_INT >= 29) window.isNavigationBarContrastEnforced = false
         racine = FrameLayout(this)
         etatSite = icone(P.CADENAS, "Informations sur le site", Theme.GRIS, 40, 18f) { InfoSite.montre(this) }
-        adresse = txt("", 16f, Theme.BLANC).apply { isSingleLine = true; gravity = Gravity.CENTER_VERTICAL; setOnClickListener { ouvreSaisie() }; setOnLongClickListener { copie(Onglets.actif?.url ?: ""); true } }.lp(0, -1, 1f)
+        adresse = txt("", 16f, Theme.BLANC).apply { isSingleLine = true; ellipsize = android.text.TextUtils.TruncateAt.END; gravity = Gravity.CENTER_VERTICAL; setOnClickListener { ouvreSaisie() }; setOnLongClickListener { copie(Onglets.actif?.url ?: ""); true } }.lp(0, -1, 1f)
         pilule = rang(etatSite, adresse).apply { background = boite(Theme.t.b2, 99); setPadding(4.dp, 0, 14.dp, 0) }.lp(0, 42.dp, 1f, g = 2.dp, dr = 2.dp)
         nombre = txt("1", 13f, Theme.BLANC, true).apply { gravity = Gravity.CENTER; background = boite(0, 5, Theme.BLANC, 2) }; val nb = FrameLayout(this).apply { addView(nombre, FrameLayout.LayoutParams(-2, 22.dp, Gravity.CENTER)); nombre.minWidth = 22.dp; nombre.setPadding(3.dp, 0, 3.dp, 0); background = onde(null, 99); contentDescription = "Onglets ouverts"; setOnClickListener { ouvreOnglets() }; setOnLongClickListener { menuOnglets(it); true } }.lp(44.dp, 48.dp)
         barre = rang(icone(P.ACCUEIL, "Page d’accueil", t = 44) { versAccueil() }, pilule, nb, icone(P.MENU, "Menu", t = 40) { MenuVue.montre(this, it) }).apply { setPadding(4.dp, 4.dp, 4.dp, 4.dp); setBackgroundColor(Theme.t.b0) }.lp(-1, 56.dp)
@@ -118,14 +119,14 @@ class Navigateur : Activity() {
         val o = Onglets.actif ?: return; fermeCherche(); o.erreur.let { if (it == 0) erreur.visibility = View.GONE else montreErreur(o) }
         if (o.accueil) { home.visibility = View.VISIBLE; tire.visibility = View.INVISIBLE; o.session?.setActive(false); accueil() }
         else { home.visibility = View.GONE; tire.visibility = View.VISIBLE; val s = o.session(); if (vue.session !== s) { vue.session?.let { a -> vue.releaseSession(); a.setActive(false) }; vue.coverUntilFirstPaint(Theme.t.b0); vue.setSession(s) }; s.setActive(true); Onglets.liste.forEach { x -> x.session?.takeIf { it.isOpen }?.let { Moteur.r.webExtensionController.setTabActive(it, x === o) } } }
-        if (o.prive) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
+        if (o.prive && !ESSAI) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         bloques = 0; dessine(); compte()
     }
     fun dessine() {
         val o = Onglets.actif ?: return; val b = if (o.prive) 0xFF0A0A12.toInt() else Theme.t.b0; barre.setBackgroundColor(b); (pilule.background as? android.graphics.drawable.GradientDrawable)?.setColor(if (o.prive) 0xFF22222E.toInt() else Theme.t.b2)
         val l = Onglets.liste.count { it.prive == o.prive }; nombre.text = if (l > 99) ":D" else l.toString()
         if (o.accueil) { adresse.text = if (o.prive) "Recherche privée ou adresse" else "Rechercher ou saisir une adresse"; adresse.setTextColor(Theme.GRIS); etatSite.setImageDrawable(P.d(if (o.prive) P.MASQUE else P.LOUPE, Theme.GRIS, 20f)); ligne.visibility = View.INVISIBLE }
-        else { adresse.text = Adresse.requete(o.url) ?: Adresse.hote(o.url).ifBlank { o.url }; adresse.setTextColor(Theme.BLANC); etatSite.setImageDrawable(when { o.erreur != 0 -> P.d(P.INFO, Theme.GRIS, 18f); !o.sur -> P.d(P.ALERTE, Theme.ROUGE, 18f); else -> P.d(P.BOUCLIER, if (bloques > 0) Theme.t.c else Theme.GRIS, 18f) }); ligne.progress = o.progres; ligne.visibility = if (o.progres in 1..99) View.VISIBLE else View.INVISIBLE }
+        else { adresse.text = if (o.url.startsWith("moz-extension:")) o.nom else Adresse.requete(o.url) ?: Adresse.hote(o.url).ifBlank { o.url }; adresse.setTextColor(Theme.BLANC); etatSite.setImageDrawable(when { o.erreur != 0 -> P.d(P.INFO, Theme.GRIS, 18f); !o.sur -> P.d(P.ALERTE, Theme.ROUGE, 18f); else -> P.d(P.BOUCLIER, if (bloques > 0) Theme.t.c else Theme.GRIS, 18f) }); ligne.progress = o.progres; ligne.visibility = if (o.progres in 1..99) View.VISIBLE else View.INVISIBLE }
     }
     fun compte() { val o = Onglets.actif ?: return; if (o.accueil) return; Blocage.demande(JSONObject().put("a", "etat")) { r -> if (Onglets.actif === o) { bloques = r.optInt("n"); dessine() } } }
     fun photo(o: Onglet?) { if (!::vue.isInitialized || o == null || o.accueil || o.session == null || vue.session !== o.session || o.erreur != 0) return; runCatching { vue.capturePixels().accept({ b -> if (b != null) range(o, b) }, { }) } }

@@ -2,22 +2,22 @@ package fr.foxcyan.mysurf
 
 import android.security.keystore.KeyGenParameterSpec
 import android.security.keystore.KeyProperties
-import android.util.Base64
+import fr.foxcyan.mysurf.Chiffre.b64
+import fr.foxcyan.mysurf.Chiffre.chiffre
+import fr.foxcyan.mysurf.Chiffre.derive
+import fr.foxcyan.mysurf.Chiffre.ouvre
+import fr.foxcyan.mysurf.Chiffre.un
 import org.json.JSONArray
 import org.json.JSONObject
 import org.mozilla.geckoview.Autocomplete
 import org.mozilla.geckoview.GeckoResult
 import java.net.URI
 import java.security.KeyStore
-import java.security.SecureRandom
-import java.text.Normalizer
 import java.time.Instant
 import javax.crypto.Cipher
 import javax.crypto.KeyGenerator
-import javax.crypto.Mac
 import javax.crypto.SecretKey
 import javax.crypto.spec.GCMParameterSpec
-import javax.crypto.spec.SecretKeySpec
 
 /** MyVault : les mots de passe du Foxcyan ID. Tout est chiffré et déchiffré sur le téléphone, le serveur ne voit rien. */
 object Coffre : Autocomplete.StorageDelegate {
@@ -31,19 +31,6 @@ object Coffre : Autocomplete.StorageDelegate {
     private var csrf = ""
     private var uid = 0
     private fun pose(e: String) { if (etat != e) { etat = e; ui { change.toList().forEach { it() } } } }
-    private fun b64(b: ByteArray) = Base64.encodeToString(b, Base64.NO_WRAP)
-    private fun un(s: String) = Base64.decode(s, Base64.DEFAULT)
-    private fun gcm(mode: Int, k: ByteArray, iv: ByteArray, a: String) = Cipher.getInstance("AES/GCM/NoPadding").apply { init(mode, SecretKeySpec(k, "AES"), GCMParameterSpec(128, iv)); updateAAD(a.toByteArray()) }
-    fun chiffre(k: ByteArray, o: ByteArray, a: String): String { val iv = ByteArray(12).also { SecureRandom().nextBytes(it) }; return b64(iv + gcm(Cipher.ENCRYPT_MODE, k, iv, a).doFinal(o)) }
-    fun ouvre(k: ByteArray, s: String, a: String): ByteArray { val r = un(s); return gcm(Cipher.DECRYPT_MODE, k, r.copyOf(12), a).doFinal(r, 12, r.size - 12) }
-    private fun hmac(k: ByteArray, vararg m: ByteArray) = Mac.getInstance("HmacSHA256").run { init(SecretKeySpec(k, "HmacSHA256")); m.forEach { update(it) }; doFinal() }
-    /** Mêmes calculs que MyVault : PBKDF2-SHA256 puis HKDF. */
-    fun derive(mdp: String, sel: ByteArray, tours: Int): Pair<ByteArray, String> {
-        val p = Normalizer.normalize(mdp, Normalizer.Form.NFC).toByteArray(); val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(p, "HmacSHA256")) }
-        mac.update(sel); var u = mac.doFinal(byteArrayOf(0, 0, 0, 1)); val b = u.clone(); val x = ByteArray(32); for (i in 1 until tours) { mac.update(u); mac.doFinal(x, 0); u = x; for (k in 0 until 32) b[k] = (b[k].toInt() xor x[k].toInt()).toByte() }
-        val prk = hmac("foxcyan-vault-v1".toByteArray(), b); fun h(i: String) = hmac(prk, i.toByteArray(), byteArrayOf(1))
-        return h("kek") to b64(h("auth"))
-    }
     private fun api(a: String, corps: JSONObject? = null, essai: Boolean = false): JSONObject {
         val j = JSONObject(Compte.texte(Compte.appel(V + "api.php?a=$a", corps, if (corps == null) emptyMap() else mapOf("Content-Type" to "application/json", "X-Fx-CSRF" to csrf)))); if (j.optBoolean("ok")) return j; val e = j.optString("error")
         if (!essai && (e == "login" || e == "csrf")) { if (e == "login") Compte.texte(Compte.appel(V + "auth/login.php?silent=1")); csrf = JSONObject(Compte.texte(Compte.appel(V + "api.php?a=state"))).optString("csrf"); return api(a, corps, true) }

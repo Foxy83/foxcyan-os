@@ -19,6 +19,8 @@ class Appli : Application() {
     companion object { lateinit var moi: Appli }
 }
 
+/** Vrai seulement dans la version qui passe les essais automatiques. */
+const val ESSAI = false
 val principal = Handler(Looper.getMainLooper())
 private val fil = Executors.newSingleThreadExecutor()
 private val annexe = Executors.newFixedThreadPool(3)
@@ -66,7 +68,7 @@ object Pont : WebExtension.MessageDelegate {
                     else -> throw Exception("Demande inconnue.")
                 }).put("ok", true)
             } catch (e: Exception) { o.put("ok", false).put("m", e.message ?: "Erreur") }
-            ui { g.complete(o) }
+            ui { g.complete(o.toString()) }
         }
         return g
     }

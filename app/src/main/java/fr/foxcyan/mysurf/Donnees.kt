@@ -77,7 +77,7 @@ object Favoris {
     fun parent(i: String) = t.optJSONArray(i)?.optString(1) ?: TEL
     private fun agis(o: JSONObject) { synchronized(this) { joue(j, o); file.put(o) }; garde(); Compte.bientot() }
     private fun sans(l: JSONArray?, i: String) = JSONArray().also { n -> if (l != null) for (k in 0 until l.length()) if (l.optString(k) != i) n.put(l.optString(k)) }
-    private fun joue(s: JSONObject, o: JSONObject) {
+    internal fun joue(s: JSONObject, o: JSONObject) {
         val t = s.getJSONObject("t"); val c = s.getJSONObject("c"); val i = o.getString("i")
         when (o.getString("a")) {
             "+" -> { if (t.has(i)) return; var p = o.getString("p"); if (racines.none { it.first == p } && t.optJSONArray(p)?.optInt(0, 1) != 0) p = TEL; val u = o.optString("u"); if (u != "") for (k in t.keys()) { val x = t.optJSONArray(k); if (x?.optString(3) == u && x.optString(1) == p) return }
