@@ -2,7 +2,7 @@
 Type=Application
 Name=MyFiles
 GenericName=Explorateur de fichiers
-Comment=Tes fichiers et ton MyDrive
+Comment=Tes fichiers et ton MyCloud
 Exec=/usr/bin/mysurf --appli fichiers %f
 Icon=fr.foxcyan.fichiers
 Terminal=false

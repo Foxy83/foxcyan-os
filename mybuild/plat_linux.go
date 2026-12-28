@@ -64,3 +64,9 @@ func menu() error {
 	exec.Command("xdg-mime", "default", "fr.foxcyan.MyBuild.desktop", "x-scheme-handler/mybuild").Run()
 	return nil
 }
+
+func secours(u string) { ouvre(u) }
+
+// Sur Linux, le fichier n'est lisible que par son propriétaire, et les projets compilés ne voient pas le dossier personnel.
+func fermeSecret(b []byte) ([]byte, error) { return b, nil }
+func ouvreSecret(b []byte) ([]byte, error) { return b, nil }

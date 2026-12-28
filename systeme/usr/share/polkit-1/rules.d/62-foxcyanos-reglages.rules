@@ -1,0 +1,5 @@
+// L'administrateur du PC, devant son écran, règle l'heure, la langue et le nom du PC sans retaper son mot de passe.
+polkit.addRule(function (action, subject) {
+    var ok = ["org.freedesktop.timedate1.set-time", "org.freedesktop.timedate1.set-timezone", "org.freedesktop.timedate1.set-ntp", "org.freedesktop.locale1.set-locale", "org.freedesktop.locale1.set-keyboard", "org.freedesktop.hostname1.set-hostname", "org.freedesktop.hostname1.set-static-hostname"];
+    if (ok.indexOf(action.id) !== -1 && subject.local && subject.active && subject.isInGroup("wheel")) return polkit.Result.YES;
+});

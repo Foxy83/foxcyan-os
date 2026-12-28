@@ -17,6 +17,8 @@ import (
 	"strings"
 	"sync"
 	"time"
+
+	"foxcyan/mybuild/fabrique"
 )
 
 type Fichier struct {
@@ -24,27 +26,36 @@ type Fichier struct {
 	Taille    int64  `json:"taille"`
 	Empreinte string `json:"empreinte"`
 	Cible     string `json:"cible"`
+	Drive     int64  `json:"drive"`
 }
 
 // Travail : un projet ouvert dans MyBuild, son journal et ses résultats.
 type Travail struct {
-	Depot    Depot     `json:"depot"`
-	Recettes []Recette `json:"recettes"`
-	Etat     string    `json:"etat"` // vide, prepare, pret, compile, fini, erreur
-	Etape    string    `json:"etape"`
-	Fait     int64     `json:"fait"`
-	Total    int64     `json:"total"`
-	Erreur   string    `json:"erreur"`
-	Fichiers []Fichier `json:"fichiers"`
-	Isole    string    `json:"isole"`
-	Sortie   string    `json:"sortie"`
-	racine   string
-	dossier  string
-	nodeFait bool
-	journal  []string
-	jete     int
-	mu       sync.Mutex
-	arrete   context.CancelFunc
+	Depot     Depot     `json:"depot"`
+	Recettes  []Recette `json:"recettes"`
+	Etat      string    `json:"etat"` // vide, prepare, pret, compile, fini, erreur
+	Etape     string    `json:"etape"`
+	Fait      int64     `json:"fait"`
+	Total     int64     `json:"total"`
+	Erreur    string    `json:"erreur"`
+	Fichiers  []Fichier `json:"fichiers"`
+	Isole     string    `json:"isole"`
+	Sortie    string    `json:"sortie"`
+	Drive     bool      `json:"drive"` // copie demandée dans MyCloud
+	LienDrive string    `json:"lienDrive"`
+	Souci     string    `json:"souci"` // réussi, mais quelque chose n'a pas suivi
+	Site      bool      `json:"site"`
+	sha       string
+	fiche     *fabrique.Fiche
+	icone     string
+	entree    string // réponses données au programme lancé
+	racine    string
+	dossier   string
+	nodeFait  bool
+	journal   []string
+	jete      int
+	mu        sync.Mutex
+	arrete    context.CancelFunc
 }
 
 func donnees() string {
@@ -178,6 +189,9 @@ func (t *Travail) lance(ctx context.Context, dans string, env []string, prog str
 	c := exec.CommandContext(ctx, prog, args...)
 	c.Dir = dans
 	c.Env = append(base, e...)
+	if t.entree != "" {
+		c.Stdin = strings.NewReader(t.entree)
+	}
 	sansFenetre(c)
 	c.WaitDelay = 5 * time.Second
 	c.Cancel = func() error { return tue(c) }
@@ -232,7 +246,7 @@ func (t *Travail) range_(l []string, cible string) ([]string, error) {
 	if len(l) == 0 {
 		return nil, errors.New("La compilation a réussi, mais elle n’a produit aucun programme. Ce projet est peut-être une bibliothèque.")
 	}
-	d := filepath.Join(telechargements(), "MyBuild", apprete(t.Depot.Nom, "projet"))
+	d := filepath.Join(telechargements(), "MyBuild", fabrique.NomFichier(t.Depot.Nom))
 	if err := os.MkdirAll(d, 0o755); err != nil {
 		return nil, fmt.Errorf("Impossible d’écrire dans %s.", d)
 	}
@@ -259,7 +273,7 @@ func (t *Travail) range_(l []string, cible string) ([]string, error) {
 			return nil, errors.New("Le fichier n’a pas pu être écrit. S’il est ouvert, ferme-le puis recommence.")
 		}
 		t.mu.Lock()
-		t.Fichiers = append(t.Fichiers, Fichier{b, n.Size(), hex.EncodeToString(h.Sum(nil)), cible})
+		t.Fichiers = append(t.Fichiers, Fichier{b, n.Size(), hex.EncodeToString(h.Sum(nil)), cible, 0})
 		t.mu.Unlock()
 		o = append(o, but)
 	}
@@ -307,7 +321,7 @@ func (t *Travail) zippe(d, nom, cible string) ([]string, error) {
 }
 
 func (t *Travail) construit(ctx context.Context, r Recette, cibles []string) {
-	err := func() error {
+	t.termine(ctx, func() error {
 		for _, o := range r.Outils {
 			if chemin(o) != "" {
 				continue
@@ -318,24 +332,38 @@ func (t *Travail) construit(ctx context.Context, r Recette, cibles []string) {
 			}
 		}
 		for _, c := range cibles {
-			t.etape("Compilation pour " + map[string]string{"windows": "Windows", "linux": "Linux", "android": "Android"}[c])
+			t.etape("Compilation pour " + nomsCibles[c])
 			if _, err := compile(ctx, t, r, c); err != nil {
 				return err
 			}
 		}
 		return nil
-	}()
+	})
+}
+
+// termine joue la fabrication, puis note le résultat.
+func (t *Travail) termine(ctx context.Context, f func() error) {
+	err := f()
+	souci := ""
+	if err == nil && ctx.Err() == nil {
+		if e := t.note(ctx); e != nil {
+			souci = e.Error()
+		}
+	}
 	t.mu.Lock()
 	defer t.mu.Unlock()
-	if ctx.Err() != nil {
+	if ctx.Err() != nil && !(err == nil && len(t.Fichiers) > 0) {
 		err = errors.New("Compilation arrêtée.")
 	}
-	t.Etape = ""
+	t.Etape, t.Souci = "", souci
 	if err != nil {
 		t.Etat, t.Erreur = "erreur", err.Error()
 		t.journal = append(t.journal, "✗ "+err.Error())
 	} else {
 		t.Etat = "fini"
+		if souci != "" {
+			t.journal = append(t.journal, "✗ "+souci)
+		}
 		t.journal = append(t.journal, "✓ Terminé")
 	}
 }

@@ -4,9 +4,18 @@ Name=Paramètres
 GenericName=Réglages de FoxcyanOS
 Comment=Écran, son, réseau, comptes et mises à jour
 Exec=/usr/bin/mysurf --appli parametres
+Actions=maj;demarre;
 Icon=fr.foxcyan.parametres
 Terminal=false
 StartupNotify=true
 StartupWMClass=fr.foxcyan.parametres
 Categories=Settings;System;
-Keywords=réglages;configuration;settings;
+Keywords=réglages;configuration;settings;mise à jour;version;retour;mode sans échec;secure boot;bios;dépannage;écran;son;wifi;bluetooth;
+
+[Desktop Action maj]
+Name=Mises à jour
+Exec=/usr/bin/foxcyanos-maj
+
+[Desktop Action demarre]
+Name=Démarrage et dépannage
+Exec=/usr/bin/foxcyanos-demarrage

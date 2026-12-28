@@ -1,0 +1,9 @@
+#!/bin/sh
+# Pose MySurf dans le dossier de l'utilisateur, ou remplace une version plus ancienne que celle de FoxcyanOS, jamais pendant qu'il est ouvert. Le profil est ailleurs : rien n'est perdu.
+app="$HOME/.local/opt/mysurf"; sys=/usr/share/foxcyanos/mysurf
+v() { sed -n 's/^version=//p' "$1/distribution/distribution.ini" 2>/dev/null; }
+[ -x "$app/mysurf-bin" ] || exec sh $sys/installer.sh >/dev/null 2>&1
+a=$(v "$app"); b=$(v $sys)
+[ -n "$b" ] && [ "$a" != "$b" ] && [ "$(printf '%s\n%s\n' "$a" "$b" | sort -V | tail -1)" = "$b" ] || exit 0
+pgrep -u "$(id -u)" -f "^$app/mysurf-bin" >/dev/null && exit 0
+exec sh $sys/installer.sh >/dev/null 2>&1

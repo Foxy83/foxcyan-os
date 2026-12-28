@@ -6,13 +6,13 @@ COPY systeme /systeme
 
 FROM docker.io/library/golang:1.24-bookworm AS mybuild
 COPY mybuild /mybuild
-RUN apt-get update -qq && apt-get install -yqq python3-pip >/dev/null && pip install --break-system-packages -q ziglang==0.14.1 && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/fabrique.sh
+RUN apt-get update -qq && apt-get install -yqq python3-pip >/dev/null && pip install --break-system-packages -q ziglang==0.14.1 && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/fabrique.sh && ZIG=$(python3 -c "import ziglang,os;print(os.path.dirname(ziglang.__file__)+'/zig')") bash /mybuild/boutique/fabrique.sh /mybuild/sortie
 
 FROM ${BASE}
-COPY --from=mybuild --chmod=755 /mybuild/sortie/mybuild /usr/bin/mybuild
+COPY --from=mybuild --chmod=755 /mybuild/sortie/mybuild /mybuild/sortie/myapps /mybuild/sortie/arcade /usr/bin/
 ARG EDITION="foxcyanos"
 ARG REGISTRE="ghcr.io/foxy83"
-ARG VERSION="0.6"
+ARG VERSION="0.7"
 RUN --mount=type=bind,from=ctx,source=/,target=/ctx \
     --mount=type=cache,dst=/var/cache \
     --mount=type=cache,dst=/var/log \

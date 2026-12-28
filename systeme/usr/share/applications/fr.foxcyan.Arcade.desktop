@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Arcade
+GenericName=Jeux PowerUp
+Comment=Les jeux de PowerUp : magasin et bibliothèque
+Exec=/usr/bin/arcade %u
+Icon=fr.foxcyan.Arcade
+Terminal=false
+StartupWMClass=fr.foxcyan.Arcade
+Categories=Game;
+MimeType=x-scheme-handler/arcade;
+Keywords=jeux;powerup;bibliothèque;

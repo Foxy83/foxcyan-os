@@ -7,6 +7,6 @@ Exec=/usr/bin/foxcyanos-demarrage
 Icon=foxcyanos-maj
 Terminal=false
 StartupNotify=true
-StartupWMClass=fr.foxcyan.os.demarrage
+NoDisplay=true
 Categories=System;Settings;
 Keywords=mode sans échec;démarrage sécurisé;secure boot;bios;uefi;dépannage;safe mode;

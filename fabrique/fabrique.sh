@@ -4,8 +4,8 @@ set -euxo pipefail
 : "${EDITION:?}" "${REGISTRE:?}" "${VERSION:?}"
 
 cp -a /ctx/systeme/. /
-chmod 0755 /usr/bin/foxcyanos-remote /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/bin/foxcyanos-demarrage /usr/lib/systemd/user-environment-generators/60-foxcyanos-sansechec /usr/libexec/foxcyanos/*
-chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.*.policy /usr/share/polkit-1/rules.d/6[01]-foxcyanos-*.rules
+chmod 0755 /usr/bin/foxcyanos-remote /usr/bin/mybuild /usr/bin/myapps /usr/bin/arcade /usr/bin/mysurf /usr/bin/foxcyanos-exe /usr/bin/foxcyanos-maj /usr/bin/foxcyanos-demarrage /usr/lib/systemd/user-environment-generators/60-foxcyanos-sansechec /usr/libexec/foxcyanos/*
+chmod 0755 /usr/share/polkit-1 /usr/share/polkit-1/actions; chmod 0644 /usr/share/polkit-1/actions/fr.foxcyan.os.*.policy /usr/share/polkit-1/rules.d/6[012]-foxcyanos-*.rules
 
 # ---- MySurf, seul navigateur du système. L'archive est vérifiée avant d'être posée. ----
 curl -fsSL --retry 5 --retry-all-errors https://surf.foxcyan.fr/maj.json -o /tmp/maj.json
@@ -27,6 +27,12 @@ for x in application/x-ms-dos-executable application/x-msdos-program application
   kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "$x" fr.foxcyan.windows.desktop
 done
 for f in systemsettings org.kde.plasma-systemmonitor; do [[ -f /usr/share/applications/$f.desktop ]] && kwriteconfig6 --file "/usr/share/applications/$f.desktop" --group "Desktop Entry" --key NoDisplay true; done
+# Paramètres remplace l'ancienne fenêtre de réglages, partout où le bureau l'ouvrait
+grep -rl systemsettings /usr/share/dbus-1/services /usr/share/kglobalaccel /usr/lib/systemd/user 2>/dev/null | sed 's/^/FOXCYAN réglages : /' || true
+test -x /usr/bin/systemsettings; mv /usr/bin/systemsettings /usr/libexec/foxcyanos/systemsettings-origine; mv /usr/libexec/foxcyanos/systemsettings /usr/bin/systemsettings; chmod 0755 /usr/bin/systemsettings; chmod 0644 /usr/share/foxcyanos/reglages.txt
+# MyChroma : OpenRGB pilote les cartes mères, la mémoire et les ventilateurs. Il tourne sans fenêtre, MyChroma s'occupe du reste.
+command -v openrgb || dnf5 -y install openrgb; command -v openrgb; rpm -q --qf 'FOXCYAN %{NAME} %{VERSION}\n' openrgb
+for f in /usr/share/applications/*{openrgb,OpenRGB}*.desktop; do [[ -f "$f" ]] && kwriteconfig6 --file "$f" --group "Desktop Entry" --key NoDisplay true; done; rm -f /etc/xdg/autostart/*[Oo]pen[Rr][Gg][Bb]*
 # MyFiles est le seul gestionnaire de fichiers. Rien d'important ne doit partir avec l'ancien.
 if rpm -q dolphin; then rpm -qa --qf '%{NAME}\n' | sort > /tmp/avant; dnf5 -y remove --no-autoremove dolphin; rpm -qa --qf '%{NAME}\n' | sort > /tmp/apres; comm -23 /tmp/avant /tmp/apres | sed 's/^/FOXCYAN retiré : /'; rpm -q plasma-desktop plasma-workspace kio-extras kde-cli-tools xdg-desktop-portal-kde; fi
 ! command -v dolphin; rm -f /usr/share/kglobalaccel/org.kde.dolphin.desktop /usr/share/dbus-1/services/org.kde.dolphin.FileManager1.service
@@ -127,7 +133,8 @@ command -v gst-inspect-1.0 >/dev/null || paq+=(gstreamer1 gstreamer1-plugins-bas
 for x in capssetter webrtcbin nicesrc vp8enc rtpvp8pay opusenc rtpopuspay pipewiresrc pulsesrc videoconvertscale input-selector dtlsenc sctpenc; do gst-inspect-1.0 $x >/dev/null || { echo "MyRemote : il manque $x"; exit 1; }; done
 python3 -c 'import gi; [gi.require_version(x, "1.0") for x in ("Gst", "GstWebRTC", "GstSdp")]; from gi.repository import Gst, GstWebRTC, GstSdp'
 for f in /usr/libexec/foxcyanos/remote /usr/bin/foxcyanos-remote /usr/share/foxcyanos/remote/commun.py; do python3 -c "compile(open('$f').read(), '$f', 'exec')"; done
-desktop-file-validate /usr/share/applications/fr.foxcyan.remote.desktop
+desktop-file-validate /usr/share/applications/fr.foxcyan.{remote,parametres,MyApps,Arcade,os.maj,os.demarrage}.desktop
+for x in myapps arcade; do kwriteconfig6 --file /etc/xdg/mimeapps.list --group "Default Applications" --key "x-scheme-handler/$x" "$([[ $x = myapps ]] && echo fr.foxcyan.MyApps || echo fr.foxcyan.Arcade).desktop"; done
 systemctl --global enable foxcyanos-remote.service
 systemctl enable foxcyanos-maj.timer
 systemctl enable foxcyanos-materiel.service foxcyanos-clavier.service foxcyanos-fuseau.service foxcyanos-menu.service foxcyanos-menu.path foxcyanos-demarre.service
@@ -141,7 +148,7 @@ systemctl cat ostree-finalize-staged.service | sed 's/^/FOXCYAN fin : /'
 # l'appli Mises à jour
 verif() { python3 -c 'import cairo, gi; gi.require_version("Gtk", "4.0"); gi.require_foreign("cairo"); from gi.repository import Gtk'; }
 verif || { dnf5 -y install gtk4 python3-gobject python3-cairo; verif; }
-python3 -m py_compile /usr/bin/foxcyanos-maj /usr/libexec/foxcyanos/maj /usr/bin/foxcyanos-demarrage /usr/libexec/foxcyanos/demarrage /usr/libexec/foxcyanos/montre-dossier; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
+python3 -m py_compile /usr/libexec/foxcyanos/maj-fenetre /usr/libexec/foxcyanos/maj /usr/libexec/foxcyanos/demarrage-fenetre /usr/libexec/foxcyanos/demarrage /usr/libexec/foxcyanos/montre-dossier; rm -rf /usr/bin/__pycache__ /usr/libexec/foxcyanos/__pycache__
 bootc upgrade --help | head -40; bootc status --help | head -30
 
 # ---- écran de démarrage, à mettre dans l'image de démarrage du noyau ----

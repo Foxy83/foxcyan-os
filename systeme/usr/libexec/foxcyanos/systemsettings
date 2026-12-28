@@ -1,0 +1,8 @@
+#!/bin/sh
+# Paramètres est la seule fenêtre de réglages : tout ce qui ouvrait l'ancienne arrive ici, à la bonne page.
+# Un réglage rare que Paramètres n'a pas encore (tablette graphique, par exemple) garde sa page d'origine.
+o=/usr/libexec/foxcyanos/systemsettings-origine; m=""
+for x in "$@"; do case "$x" in --args|-*) ;; *) m=${x##*/}; m=${m%.desktop}; break ;; esac; done
+case "$m" in ""|systemsettings) exec /usr/bin/mysurf --appli parametres ;; esac
+if grep -qxF "$m" /usr/share/foxcyanos/reglages.txt; then exec /usr/bin/mysurf --appli parametres "$m"; fi
+exec "$o" "$@"

@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=MyApps
+GenericName=Magasin d’applications
+Comment=Le magasin d’applications Foxcyan
+Exec=/usr/bin/myapps %u
+Icon=fr.foxcyan.MyApps
+Terminal=false
+StartupWMClass=fr.foxcyan.MyApps
+Categories=System;PackageManager;
+MimeType=x-scheme-handler/myapps;
+Keywords=magasin;applications;installer;

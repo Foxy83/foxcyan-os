@@ -8,6 +8,6 @@ Exec=/usr/bin/foxcyanos-maj
 Icon=foxcyanos-maj
 Terminal=false
 StartupNotify=true
-StartupWMClass=fr.foxcyan.os.maj
+NoDisplay=true
 Categories=System;Settings;
 Keywords=mise à jour;version;update;retour;rollback;
