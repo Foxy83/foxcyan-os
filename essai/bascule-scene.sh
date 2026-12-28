@@ -13,10 +13,11 @@ etat() {
   N=60 D sh -c "grep -v '^\$' /var/home/foxy/.config/plasma-org.kde.plasma.desktop-appletsrc"
   N=60 D sh -c "journalctl -b _UID=1000 --no-pager -o cat | grep -iE 'plasmashell|qml|panel|applet|sycoca|error|foxcyan' | sort | uniq -c | sort -rn | head -60"
 }
+M() { D sh -c "sed 's/\"points\": \[[^]]*\]//g' /run/foxcyanos/maj.json"; }
 case "$VERSION" in
-0.3*|0.4*|0.5*) pret 90; echo "ESSAI-AVANT $VERSION" >&3; P 1-avant; etat; U systemd-run --user --collect mysurf; sleep 25; P 2-avant-surf
-  D bootc switch CIBLE; sync; sleep 3; systemctl reboot ;;
-*) if [ ! -e /var/passe ]; then touch /var/passe; pret 75; echo "ESSAI-APRES $VERSION" >&3; P 3-apres; etat; U systemd-run --user --collect kde-open /usr/share/wallpapers; sleep 25; P 4-dossier; U busctl --user call org.kde.krunner /App org.kde.krunner.App query s param >/dev/null; sleep 4; P 5-param
-    rm -rf /var/home/foxy/.cache/{ksycoca6*,plasma*,kwin,qmlcache,icon-cache.kcache}; sync; systemctl reboot
-  else pret 60; P 6-sans-cache; etat; U systemd-run --user --collect kde-open /usr/share/wallpapers; sleep 25; P 7-dossier; echo ESSAI-FINI >&3; fi ;;
+0.6*) if [ ! -e /var/passe ]; then pret 80; echo "ESSAI-AVANT $VERSION" >&3; P 1-avant; etat; U systemd-run --user --collect mysurf; sleep 25; P 2-avant-surf; D bootc switch CIBLE; sync; sleep 3; systemctl reboot
+  else pret 60; echo "ESSAI-RETOUR $VERSION" >&3; P 9-revenu; D ls /var/home/foxy/temoin.txt; echo ESSAI-FINI >&3; fi ;;
+*) touch /var/passe; pret 75; echo "ESSAI-APRES $VERSION" >&3; P 3-apres; etat; U touch /var/home/foxy/temoin.txt; D readlink /etc/localtime; D systemctl --failed --no-pager; D U systemctl --user --failed --no-pager
+  U systemd-run --user --collect kde-open /usr/share/wallpapers; sleep 25; P 4-dossier; U busctl --user call org.kde.krunner /App org.kde.krunner.App query s param >/dev/null; sleep 4; P 5-param
+  D U pkexec /usr/libexec/foxcyanos/maj cherche; M; D U pkexec /usr/libexec/foxcyanos/maj retour; sleep 15; M; U systemd-run --user --collect foxcyanos-maj; sleep 9; P 6-retour; sync; systemctl reboot ;;
 esac
