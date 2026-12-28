@@ -4,6 +4,7 @@ if grep -qw 'foxcyan.sansechec=1' /proc/cmdline; then # mode sans échec : fond 
   sleep 4; plasma-apply-wallpaperimage /usr/share/foxcyanos/sans-echec.png
   exec /usr/libexec/foxcyanos/demarrage-fenetre
 fi
+/usr/libexec/foxcyanos/mysurf-frais # avant toute ouverture : MyFiles et Paramètres viennent de MySurf, et le remplacer pendant qu'il tourne est interdit
 case "${LANG:-}" in fr*)
   if [ ! -e "$HOME/.steam" ]; then
     mkdir -p "$HOME/.steam"
