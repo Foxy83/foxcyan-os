@@ -249,3 +249,19 @@ func ouvreLa(p string) error {
 	}
 	return errors.New("Ouvre-la depuis le menu des applications.")
 }
+
+// choisitDossier ouvre la fenêtre du bureau. Une chaîne vide : la personne a renoncé.
+func choisitDossier(titre string) (string, error) {
+	for _, a := range [][]string{{"kdialog", "--title", titre, "--getexistingdirectory", maison()}, {"zenity", "--file-selection", "--directory", "--title=" + titre}} {
+		q, err := exec.LookPath(a[0])
+		if err != nil {
+			continue
+		}
+		b, err := exec.Command(q, a[1:]...).Output()
+		if err != nil {
+			return "", nil
+		}
+		return strings.TrimRight(string(b), "\n"), nil
+	}
+	return "", errors.New("Il manque « kdialog » ou « zenity » pour choisir un dossier.")
+}

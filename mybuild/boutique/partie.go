@@ -81,6 +81,11 @@ func lance(id string) error {
 	if t != nil && t.Id == id {
 		return errors.New(i.Titre + " est en train de se mettre à jour.")
 	}
+	if i.Perso && !i.Appli { // un jeu à elle, avec ses propres fichiers : on compte juste le temps
+		c := exec.Command(exe)
+		c.Dir = filepath.Dir(exe)
+		return suis(id, i.Titre, c, "")
+	}
 	if i.Appli { // une application vit sa vie, sans lien avec le magasin
 		c := exec.Command(exe)
 		c.Dir = i.Dossier
@@ -195,8 +200,13 @@ func note(id string, s int64, debut bool) {
 	}
 	t.Secondes += s
 	t.Dernier = time.Now().UTC()
+	i := etat.Installes[id]
+	perso := i != nil && i.Perso
 	garde()
 	etat.Unlock()
+	if perso {
+		return
+	}
 	envoie("joue", map[string]any{"pub": id, "secondes": s, "debut": debut})
 }
 
@@ -339,8 +349,14 @@ func montreDossier(id string) error {
 	etat.Lock()
 	i := etat.Installes[id]
 	etat.Unlock()
+	if i == nil {
+		if d := presentes()[id]; d != "" && d != "systeme" {
+			ouvre(d)
+			return nil
+		}
+	}
 	if i == nil || !existe(i.Dossier) {
-		return errors.New("Il n’est pas installé.")
+		return errors.New("Ce dossier n’existe plus.")
 	}
 	ouvre(i.Dossier)
 	return nil

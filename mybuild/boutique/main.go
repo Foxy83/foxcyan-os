@@ -35,7 +35,7 @@ var ui embed.FS
 var icArcade []byte
 
 func nomAppli() string { return "Arcade" }
-func idAppli() string { return "fr.foxcyan." + nomAppli() }
+func idAppli() string  { return "fr.foxcyan." + nomAppli() }
 func icone() []byte {
 	return icArcade
 }
@@ -203,11 +203,11 @@ func dossier() string {
 }
 
 type demandeUI struct {
-	Id, Op, Texte, Lien, Lieu string
-	Note, Score               int64
-	Code, Titre               string
-	Data                      json.RawMessage
-	Reglages                  *Reglages
+	Id, Op, Texte, Lien, Lieu, Version string
+	Note, Score                        int64
+	Code, Titre                        string
+	Data                               json.RawMessage
+	Reglages                           *Reglages
 }
 
 // service : l'interface. Elle ne répond qu'à cet ordinateur, et seulement à la page qui connaît le jeton.
@@ -329,7 +329,7 @@ func repond(a string, q *demandeUI) (any, error) {
 		gardeCompte(Compte{})
 		return nil, nil
 	case "installe":
-		return nil, magasin.ajoute(q.Id, q.Lieu)
+		return nil, magasin.ajoute(q.Id, q.Lieu, q.Version)
 	case "pause":
 		magasin.pause(q.Id)
 		return nil, nil
@@ -345,6 +345,8 @@ func repond(a string, q *demandeUI) (any, error) {
 		return nil, lance(q.Id)
 	case "arrete":
 		return nil, arrete(q.Id)
+	case "relie":
+		return relie(q.Id, q.Op == "appli")
 	case "dossier":
 		return nil, montreDossier(q.Id)
 	case "raccourci":

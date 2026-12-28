@@ -39,3 +39,7 @@ dialog{width:min(560px,100% - 32px);padding:28px;border-radius:22px;border:1px s
 .co-a{padding:0}#bas[hidden]{display:none}
 @media(max-width:1130px) and (min-width:901px){#haut{gap:14px;padding:0 16px}.lg b{display:none}#ch{min-width:0;flex:1 1 130px}#ch input{min-width:0;width:100%}#nav button{padding:0 9px}}
 @media(max-width:840px){#nav button{padding:0 6px;font-size:14px}#haut{gap:8px}#ch{min-width:0}#ch input{width:90px;padding:0 10px}}
+.cx{flex:none;width:36px;height:36px;border:0;border-radius:50%;background:none;color:var(--d);font-size:24px;line-height:1}.cx:hover{background:#0c2731;color:#fff}
+.li select{max-width:230px;height:34px;padding:0 10px;border-radius:10px;border:1px solid var(--l);background:#02090c;color:inherit;font:inherit}.li .do button{border:0;background:none;padding:0;color:var(--c);font:inherit;text-align:right;overflow-wrap:anywhere;max-width:70%}.li .do button:hover{text-decoration:underline}
+.ch2{display:grid;gap:3px;text-align:left;padding:14px 16px;border:1px solid var(--l);border-radius:14px;background:none}.ch2:hover{border-color:var(--c);background:#071a21}.ch2 small{color:var(--d);font-size:14px}.bi aside .aj{color:var(--c);margin-bottom:4px}.aj i{font-style:normal;font-size:22px;line-height:1;text-align:center}.tu>span{font-size:1.9em}.bi aside .tu>span{font-size:17px}
+.li select,.li .do button{margin-left:auto}[hidden]{display:none!important}

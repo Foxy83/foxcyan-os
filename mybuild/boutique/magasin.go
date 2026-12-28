@@ -34,6 +34,7 @@ type Paquet struct {
 	Taille                                                 int64
 	Site, Phrase                                           string // application web : une fenêtre faite sur place
 	Appli                                                  bool   // une application, pas un jeu
+	Ancienne                                               bool   // choisie dans les versions précédentes
 }
 
 // Installe : un jeu ou une application posé sur cet ordinateur.
@@ -50,13 +51,17 @@ type Installe struct {
 	Image   string    `json:"image"`
 	Couleur string    `json:"couleur"`
 	Emoji   string    `json:"emoji"`
-	Appli   bool      `json:"appli,omitempty"` // une application, pas un jeu
-	Vise    string    `json:"vise,omitempty"` // empreinte de la version à installer, si elle est plus récente
+	Appli   bool      `json:"appli,omitempty"`   // une application, pas un jeu
+	Externe bool      `json:"externe,omitempty"` // un dossier choisi par la personne : jamais mis à jour ni effacé
+	Perso   bool      `json:"perso,omitempty"`   // un programme à elle, absent du magasin
+	Fige    bool      `json:"fige,omitempty"`    // une version choisie : pas de mise à jour toute seule
+	Vise    string    `json:"vise,omitempty"`    // empreinte de la version à installer, si elle est plus récente
 }
 type Reglages struct {
 	Lieu       string `json:"lieu"`
 	Auto       bool   `json:"auto"`
 	Raccourcis bool   `json:"raccourcis"`
+	SansMenu   bool   `json:"sansMenu"` // « Ajoute Arcade à ton menu » : refusé une fois pour toutes
 }
 type Temps struct {
 	Secondes int64     `json:"secondes"`
@@ -125,6 +130,7 @@ type Tache struct {
 	Maj     bool   `json:"maj"`
 	Image   string `json:"image"`
 	Appli   bool   `json:"appli,omitempty"`
+	Version string `json:"version,omitempty"` // une version choisie, sinon la dernière
 	stop    context.CancelFunc
 }
 type file struct {
@@ -142,17 +148,20 @@ func (m *file) note() { // avec m verrouillé
 	garde()
 	etat.Unlock()
 }
-func (m *file) ajoute(id, lieu string) error {
+func (m *file) ajoute(id, lieu, v string) error {
 	if id == "" {
 		return errors.New("Rien à installer.")
 	}
-	p, err := trouve(id)
+	p, err := trouve(id, v)
 	if err != nil {
 		return err
 	}
 	etat.Lock()
 	i := etat.Installes[id]
 	etat.Unlock()
+	if i != nil && i.Externe {
+		return errors.New("Ce dossier est à toi : Arcade n’y touche pas. Retire-le d’Arcade avant d’installer.")
+	}
 	if enPartie(id) {
 		return errors.New("Ferme d’abord " + p.Titre + ".")
 	}
@@ -160,12 +169,15 @@ func (m *file) ajoute(id, lieu string) error {
 	defer m.Unlock()
 	for _, t := range m.l {
 		if t.Id == id {
+			if t.Etat != "telecharge" && t.Etat != "installe" {
+				t.Version, t.Total = v, p.Taille
+			}
 			t.Pause, t.Erreur, t.Etat = false, "", "attend"
 			go m.suite()
 			return nil
 		}
 	}
-	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil, Image: p.Image, Appli: p.Appli})
+	m.l = append(m.l, &Tache{Id: id, Titre: p.Titre, Lieu: lieu, Etat: "attend", Total: p.Taille, Maj: i != nil, Image: p.Image, Appli: p.Appli, Version: v})
 	m.note()
 	go m.suite()
 	return nil
@@ -287,7 +299,7 @@ func estAppli(id string) bool {
 }
 
 // trouve demande au serveur ce qu'il faut télécharger. La page ne donne qu'un identifiant : jamais une adresse.
-func trouve(id string) (*Paquet, error) {
+func trouve(id, version string) (*Paquet, error) {
 	if estAppli(id) {
 		c, err := litCatalogue()
 		if err != nil {
@@ -295,7 +307,7 @@ func trouve(id string) (*Paquet, error) {
 		}
 		for _, a := range c.Applis {
 			if a.Id == id {
-				return a.paquet()
+				return a.paquetDe(version)
 			}
 		}
 		return nil, errors.New("Cette application n’est plus dans Arcade.")
@@ -332,7 +344,7 @@ func lieuDe(l string, appli bool) string {
 	if d := lieuJeux(l); !appli {
 		return d
 	} else {
-		return filepath.Join(filepath.Dir(d), "Applications")
+		return filepath.Join(filepath.Dir(d), "Apps")
 	}
 }
 func lieuJeux(l string) string {
@@ -352,7 +364,7 @@ func lieuJeux(l string) string {
 
 // pose : téléchargement repris là où il s'était arrêté, empreinte vérifiée, puis installation à côté de l'ancienne version avant de la remplacer.
 func pose(ctx context.Context, t *Tache, m *file) error {
-	p, err := trouve(t.Id)
+	p, err := trouve(t.Id, t.Version)
 	if err != nil {
 		return err
 	}
@@ -463,7 +475,7 @@ func pose(ctx context.Context, t *Tache, m *file) error {
 		return errors.New("Impossible d’écrire dans " + lieu + ".")
 	}
 	os.RemoveAll(vieux)
-	i := &Installe{Id: p.Id, Titre: p.Titre, Version: p.Version, Sha: p.empreinte(), Dossier: but, Exe: filepath.ToSlash(exe), Taille: poids(but), Le: time.Now().UTC(), Auteur: p.Auteur, Image: p.Image, Couleur: p.Couleur, Emoji: p.Emoji, Appli: p.Appli}
+	i := &Installe{Id: p.Id, Titre: p.Titre, Version: p.Version, Sha: p.empreinte(), Dossier: but, Exe: filepath.ToSlash(exe), Taille: poids(but), Le: time.Now().UTC(), Auteur: p.Auteur, Image: p.Image, Couleur: p.Couleur, Emoji: p.Emoji, Appli: p.Appli, Fige: p.Ancienne}
 	etat.Lock()
 	etat.Installes[p.Id] = i
 	garde()
@@ -701,6 +713,10 @@ func retire(id string) error {
 	if i == nil {
 		return errors.New("Il n’est pas installé.")
 	}
+	if i.Externe { // le dossier appartient à la personne : on l’oublie, sans rien effacer
+		oublie(id)
+		return nil
+	}
 	b, err := os.ReadFile(filepath.Join(i.Dossier, ".foxcyan")) // jamais un dossier qui n'est pas à nous
 	if err == nil && strings.HasPrefix(string(b), nomAppli()+"\n"+id+"\n") {
 		if err := os.RemoveAll(i.Dossier); err != nil {
@@ -709,12 +725,15 @@ func retire(id string) error {
 	} else if existe(i.Dossier) {
 		return errors.New("Ce dossier a changé : supprime-le toi-même si tu n’en veux plus.")
 	}
+	oublie(id)
+	return nil
+}
+func oublie(id string) {
 	enleveMenu(id)
 	etat.Lock()
 	delete(etat.Installes, id)
 	garde()
 	etat.Unlock()
-	return nil
 }
 
 func existe(p string) bool { _, err := os.Stat(p); return err == nil }
@@ -755,10 +774,15 @@ type Appli struct {
 	Id, Nom, Phrase, Texte, Cat, Icone, Version, Date, Nouveautes, Auteur, Genre, Url, Page string
 	Images                                                                                  []string
 	Avant                                                                                   bool
-	Windows, Linux                                                                          *struct {
-		Url, Sha, Format, Exe, Present string
-		Taille                         int64
+	Windows, Linux                                                                          *Fichier
+	Versions                                                                                []struct { // les précédentes, encore téléchargeables
+		Version, Date  string
+		Windows, Linux *Fichier
 	}
+}
+type Fichier struct {
+	Url, Sha, Format, Exe, Present string
+	Taille                         int64
 }
 type Catalogue struct{ Applis []Appli }
 
@@ -780,6 +804,25 @@ func (a *Appli) paquet() (*Paquet, error) {
 	}
 	p.Url, p.Sha, p.Format, p.Exe, p.Present, p.Taille = x.Url, x.Sha, x.Format, x.Exe, x.Present, x.Taille
 	return p, nil
+}
+
+// paquetDe : la dernière version, ou une précédente si la personne l'a choisie.
+func (a *Appli) paquetDe(v string) (*Paquet, error) {
+	if v == "" || v == a.Version {
+		return a.paquet()
+	}
+	for _, x := range a.Versions {
+		if x.Version == v {
+			b := *a
+			b.Version, b.Windows, b.Linux = x.Version, x.Windows, x.Linux
+			p, err := b.paquet()
+			if err == nil {
+				p.Ancienne = true
+			}
+			return p, err
+		}
+	}
+	return nil, errors.New("Cette version n’est plus proposée.")
 }
 
 var catLu struct {
@@ -867,7 +910,7 @@ func repere(l []empreinteDe, appli bool) {
 	var maj []string
 	for _, n := range l {
 		if i := etat.Installes[n.id]; i != nil && i.Appli == appli {
-			if i.Vise = ""; i.Sha != n.sha {
+			if i.Vise = ""; i.Sha != n.sha && !i.Fige && !i.Externe {
 				i.Vise = n.sha
 				maj = append(maj, n.id)
 			}
@@ -879,7 +922,7 @@ func repere(l []empreinteDe, appli bool) {
 	if auto {
 		for _, id := range maj {
 			if !enPartie(id) {
-				go magasin.ajoute(id, "")
+				go magasin.ajoute(id, "", "")
 			}
 		}
 	}
@@ -1046,8 +1089,14 @@ func etatUI() any {
 }
 
 // presentes : les applications déjà là sans être passées par Arcade, dans FoxcyanOS ou installées à la main.
-func presentes() map[string]bool {
-	o := map[string]bool{}
+func presentes() map[string]string {
+	o := map[string]string{}
+	ou := func(p string) string {
+		if strings.HasSuffix(p, ".desktop") {
+			return "systeme"
+		}
+		return filepath.Dir(p)
+	}
 	catLu.Lock()
 	b := catLu.b
 	catLu.Unlock()
@@ -1057,9 +1106,9 @@ func presentes() map[string]bool {
 	}
 	for _, a := range c.Applis {
 		if p, err := a.paquet(); err == nil && p.Present != "" && dejaLa(p.Present) != "" {
-			o[a.Id] = true
+			o[a.Id] = ou(dejaLa(p.Present))
 		} else if a.Linux != nil && runtime.GOOS == "linux" && a.Linux.Present != "" && dejaLa(a.Linux.Present) != "" {
-			o[a.Id] = true
+			o[a.Id] = ou(dejaLa(a.Linux.Present))
 		}
 	}
 	return o

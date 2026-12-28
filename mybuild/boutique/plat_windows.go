@@ -6,6 +6,7 @@ import (
 	"os"
 	"os/exec"
 	"path/filepath"
+	"runtime"
 	"strconv"
 	"strings"
 	"syscall"
@@ -241,3 +242,68 @@ func protege(nom string, b []byte) ([]byte, error) { // chiffré par Windows pou
 }
 func fermeSecret(b []byte) ([]byte, error) { return protege("CryptProtectData", b) }
 func ouvreSecret(b []byte) ([]byte, error) { return protege("CryptUnprotectData", b) }
+
+// choisitDossier ouvre la fenêtre de Windows. Une chaîne vide : la personne a renoncé.
+func choisitDossier(titre string) (string, error) {
+	type rep struct {
+		d string
+		e error
+	}
+	c := make(chan rep)
+	go func() {
+		runtime.LockOSThread() // cette fenêtre veut un fil d'exécution rien qu'à elle, qui se ferme ensuite
+		d, err := fenetreDossier(titre)
+		c <- rep{d, err}
+	}()
+	r := <-c
+	return r.d, r.e
+}
+
+type guid struct {
+	a    uint32
+	b, c uint16
+	d    [8]byte
+}
+
+func appel(o uintptr, n int, a ...uintptr) uintptr { // la n-ième fonction d'un objet COM
+	t := *(*uintptr)(unsafe.Pointer(o))
+	r, _, _ := syscall.SyscallN(*(*uintptr)(unsafe.Pointer(t + uintptr(n)*unsafe.Sizeof(t))), append([]uintptr{o}, a...)...)
+	return r
+}
+func fenetreDossier(titre string) (string, error) {
+	rate := errors.New("La fenêtre de choix ne s’ouvre pas.")
+	ole, u32 := syscall.NewLazyDLL("ole32.dll"), syscall.NewLazyDLL("user32.dll")
+	ole.NewProc("CoInitializeEx").Call(0, 2|4)
+	defer ole.NewProc("CoUninitialize").Call()
+	cls := guid{0xDC1C5A9C, 0xE88A, 0x4DDE, [8]byte{0xA5, 0xA1, 0x60, 0xF8, 0x2A, 0x20, 0xAE, 0xF7}}
+	iid := guid{0xD57C7288, 0xD4AD, 0x4768, [8]byte{0xBE, 0x02, 0x9D, 0x96, 0x95, 0x32, 0xD9, 0x60}}
+	var f uintptr
+	if r, _, _ := ole.NewProc("CoCreateInstance").Call(uintptr(unsafe.Pointer(&cls)), 0, 1, uintptr(unsafe.Pointer(&iid)), uintptr(unsafe.Pointer(&f))); r != 0 || f == 0 {
+		return "", rate
+	}
+	defer appel(f, 2)
+	var o uint32
+	appel(f, 10, uintptr(unsafe.Pointer(&o)))
+	appel(f, 9, uintptr(o|0x20|0x40)) // des dossiers, et seulement ceux du disque
+	t, _ := syscall.UTF16PtrFromString(titre)
+	appel(f, 17, uintptr(unsafe.Pointer(t)))
+	h, _, _ := u32.NewProc("GetForegroundWindow").Call()
+	if r := appel(f, 3, h); r != 0 {
+		return "", nil
+	}
+	var i uintptr
+	if appel(f, 20, uintptr(unsafe.Pointer(&i))) != 0 || i == 0 {
+		return "", rate
+	}
+	defer appel(i, 2)
+	var p *uint16
+	if appel(i, 5, 0x80058000, uintptr(unsafe.Pointer(&p))) != 0 || p == nil {
+		return "", rate
+	}
+	defer ole.NewProc("CoTaskMemFree").Call(uintptr(unsafe.Pointer(p)))
+	l := []uint16{}
+	for q := p; *q != 0; q = (*uint16)(unsafe.Add(unsafe.Pointer(q), 2)) {
+		l = append(l, *q)
+	}
+	return syscall.UTF16ToString(l), nil
+}
