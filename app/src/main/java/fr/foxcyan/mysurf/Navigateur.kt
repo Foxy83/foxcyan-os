@@ -116,7 +116,7 @@ class Navigateur : Activity() {
     fun montre() {
         val o = Onglets.actif ?: return; fermeCherche(); o.erreur.let { if (it == 0) erreur.visibility = View.GONE else montreErreur(o) }
         if (o.accueil) { home.visibility = View.VISIBLE; tire.visibility = View.INVISIBLE; o.session?.setActive(false); accueil() }
-        else { home.visibility = View.GONE; tire.visibility = View.VISIBLE; val s = o.session(); if (vue.session !== s) { vue.session?.let { a -> vue.releaseSession(); a.setActive(false) }; vue.coverUntilFirstPaint(Theme.t.b0); vue.session = s }; s.setActive(true); Onglets.liste.forEach { x -> x.session?.takeIf { it.isOpen }?.let { Moteur.r.webExtensionController.setTabActive(it, x === o) } } }
+        else { home.visibility = View.GONE; tire.visibility = View.VISIBLE; val s = o.session(); if (vue.session !== s) { vue.session?.let { a -> vue.releaseSession(); a.setActive(false) }; vue.coverUntilFirstPaint(Theme.t.b0); vue.setSession(s) }; s.setActive(true); Onglets.liste.forEach { x -> x.session?.takeIf { it.isOpen }?.let { Moteur.r.webExtensionController.setTabActive(it, x === o) } } }
         if (o.prive) window.addFlags(WindowManager.LayoutParams.FLAG_SECURE) else window.clearFlags(WindowManager.LayoutParams.FLAG_SECURE)
         bloques = 0; dessine(); compte()
     }
@@ -164,7 +164,7 @@ class Navigateur : Activity() {
 
     /* ---- barre d'adresse ouverte ---- */
     private fun construitSaisie() {
-        champ = EditText(this).apply { background = null; textSize = 17f; setTextColor(Theme.BLANC); setHintTextColor(Theme.GRIS); isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setSelectAllOnFocus(true); highlightColor = Theme.voile(Theme.t.c, 90); if (Build.VERSION.SDK_INT >= 29) textCursorDrawable?.setTint(Theme.t.c); if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
+        champ = EditText(this).apply { background = null; textSize = 17f; setTextColor(Theme.BLANC); setHintTextColor(Theme.GRIS); isSingleLine = true; imeOptions = EditorInfo.IME_ACTION_GO or EditorInfo.IME_FLAG_NO_EXTRACT_UI; inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_URI; setSelectAllOnFocus(true); highlightColor = Theme.voile(Theme.t.c, 90); if (Build.VERSION.SDK_INT >= 29) textCursorDrawable?.mutate()?.let { it.setTint(Theme.t.c); setTextCursorDrawable(it) }; if (Build.VERSION.SDK_INT >= 26) importantForAutofill = View.IMPORTANT_FOR_AUTOFILL_NO
             setOnEditorActionListener { _, _, e -> if (e == null || e.action == KeyEvent.ACTION_DOWN) va(text.toString()); true }; addTextChangedListener(object : TextWatcher { override fun afterTextChanged(s: Editable?) { propose() }; override fun beforeTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {}; override fun onTextChanged(s: CharSequence?, a: Int, b: Int, c: Int) {} }) }.lp(0, -1, 1f)
         suggestions = col(); saisie = col(rang(icone(P.RETOUR, "Fermer") { fermeSaisie() }, champ, icone(P.FERME, "Effacer", Theme.GRIS) { champ.setText("") }, icone(P.MICRO, "Recherche vocale") { voix() }).apply { background = boite(Theme.t.b2, 99, Theme.voile(Theme.t.c, 140)); setPadding(2.dp, 0, 4.dp, 0) }.lp(-1, 48.dp, g = 8.dp, dr = 8.dp, d = 4.dp, b = 4.dp), ScrollView(this).apply { addView(suggestions); isFillViewport = true }.lp(-1, 0, 1f)).apply { setBackgroundColor(Theme.t.b0); visibility = View.GONE; isClickable = true }
         racine.addView(saisie, -1, -1)

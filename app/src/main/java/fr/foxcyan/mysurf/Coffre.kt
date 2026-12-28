@@ -41,7 +41,8 @@ object Coffre : Autocomplete.StorageDelegate {
     fun derive(mdp: String, sel: ByteArray, tours: Int): Pair<ByteArray, String> {
         val p = Normalizer.normalize(mdp, Normalizer.Form.NFC).toByteArray(); val mac = Mac.getInstance("HmacSHA256").apply { init(SecretKeySpec(p, "HmacSHA256")) }
         mac.update(sel); var u = mac.doFinal(byteArrayOf(0, 0, 0, 1)); val b = u.clone(); val x = ByteArray(32); for (i in 1 until tours) { mac.update(u); mac.doFinal(x, 0); u = x; for (k in 0 until 32) b[k] = (b[k].toInt() xor x[k].toInt()).toByte() }
-        val prk = hmac("foxcyan-vault-v1".toByteArray(), b); fun h(i: String) = hmac(prk, i.toByteArray(), byteArrayOf(1)); return h("kek") to b64(h("auth"))
+        val prk = hmac("foxcyan-vault-v1".toByteArray(), b); fun h(i: String) = hmac(prk, i.toByteArray(), byteArrayOf(1))
+        return h("kek") to b64(h("auth"))
     }
     private fun api(a: String, corps: JSONObject? = null, essai: Boolean = false): JSONObject {
         val j = JSONObject(Compte.texte(Compte.appel(V + "api.php?a=$a", corps, if (corps == null) emptyMap() else mapOf("Content-Type" to "application/json", "X-Fx-CSRF" to csrf)))); if (j.optBoolean("ok")) return j; val e = j.optString("error")

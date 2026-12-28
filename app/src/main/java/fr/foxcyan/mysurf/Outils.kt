@@ -22,7 +22,8 @@ object Theme {
     lateinit var t: T; private set
     val change = ArrayList<() -> Unit>()
     const val BLANC = 0xFFEEFCFF.toInt(); const val GRIS = 0xFFA3C0C8.toInt(); const val ROUGE = 0xFFFF3B5C.toInt()
-    fun debut(c: Context) { val a = JSONArray(c.assets.open("themes.json").use { it.readBytes().toString(Charsets.UTF_8) }); tous = (0 until a.length()).map { a.getJSONObject(it).run { fun x(k: String) = Color.parseColor(getString(k)); T(getString("k"), getString("n"), x("c"), x("b0"), x("b1"), x("b2")) } }; t = tous.find { it.k == Donnees.s("theme", "cyan") } ?: tous[0] }
+    fun debut(c: Context) { val a = JSONArray(c.assets.open("themes.json").use { it.readBytes().toString(Charsets.UTF_8) }); tous = (0 until a.length()).map { a.getJSONObject(it).run { fun x(k: String) = Color.parseColor(getString(k))
+        T(getString("k"), getString("n"), x("c"), x("b0"), x("b1"), x("b2")) } }; t = tous.find { it.k == Donnees.s("theme", "cyan") } ?: tous[0] }
     fun recu(k: String, c: String) { val n = tous.find { it.k == k } ?: return; if (n === t) return; t = n; Donnees.pose("theme", n.k); change.toList().forEach { it() } }
     fun pose(n: T) { recu(n.k, ""); val d = Compte.d.optJSONObject("apparence")?.let { org.json.JSONObject(it.toString()) } ?: org.json.JSONObject(); Compte.change("apparence", d.put("theme", n.k).put("style", "neon").put("couleur", String.format("#%06x", n.c and 0xFFFFFF))) }
     fun voile(c: Int, a: Int) = (c and 0xFFFFFF) or (a shl 24)
