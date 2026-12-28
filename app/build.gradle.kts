@@ -2,7 +2,7 @@ plugins { id("com.android.application") }
 val gecko = "162.0.20261218144139"
 android {
     namespace = "fr.foxcyan.mysurf"
-    compileSdk = 37
+    compileSdk { version = release(37) { minorApiLevel = 2 } }
     defaultConfig { applicationId = "fr.foxcyan.mysurf"; minSdk = 26; targetSdk = 36; versionCode = 100; versionName = "1.0.0" }
     buildFeatures { buildConfig = true }
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = false } }
