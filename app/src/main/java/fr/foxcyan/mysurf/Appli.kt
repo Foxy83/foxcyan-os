@@ -43,6 +43,7 @@ object Moteur {
             .automaticFontSizeAdjustment(false).fontSizeFactor(Donnees.i("texte", 100) / 100f).globalPrivacyControlEnabled(true).loginAutofillEnabled(true).remoteDebuggingEnabled(false).consoleOutput(false).aboutConfigEnabled(false)
             .webManifest(true).forceUserScalableEnabled(true).allowInsecureConnections(if (Donnees.b("https", false)) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL).translationsOfferPopup(false).locales(arrayOf("fr-FR", "fr", "en-US")).build()
         r = GeckoRuntime.create(a, s)
+        if (ESSAI) Log.i("MySurf", "SOMBRE " + s.preferredColorScheme + " " + (a.resources.configuration.uiMode and 48))
         r.setAutocompleteStorageDelegate(Coffre)
         r.webExtensionController.ensureBuiltIn("resource://android/assets/mysurf/", "pont@mysurf.foxcyan.fr").accept({ x -> ui { pont = x; x?.setMessageDelegate(Pont, "mysurf"); if (x != null) r.webExtensionController.setAllowedInPrivateBrowsing(x, true); Onglets.liste.forEach { it.brancheIcone() } } }, { Log.w("MySurf", it) })
         r.webExtensionController.ensureBuiltIn("resource://android/assets/blocage/", "blocage@mysurf.foxcyan.fr").accept({ x -> ui { if (x != null) { x.setMessageDelegate(Blocage, "mysurf"); r.webExtensionController.setAllowedInPrivateBrowsing(x, true) } } }, { Log.w("MySurf", it) })
@@ -52,7 +53,7 @@ object Moteur {
 /** Messages des pages de l'application (le jeu) et des sites (leur icône). */
 object Pont : WebExtension.MessageDelegate {
     override fun onMessage(nom: String, m: Any, qui: WebExtension.MessageSender): GeckoResult<Any>? {
-        val j = m as? JSONObject ?: return null
+        val j = m as? JSONObject ?: return null; if (ESSAI) Log.i("MySurf", "PONT " + j.toString().take(200))
         if (j.optString("a") == "icone") { Onglets.liste.find { it.session != null && it.session === qui.session }?.let { Icones.prend(it, j.optString("u"), j.optString("h")) }; return null }
         if (qui.environmentType != WebExtension.MessageSender.ENV_TYPE_EXTENSION) return null
         val g = GeckoResult<Any>()
