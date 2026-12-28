@@ -1,6 +1,6 @@
 import subprocess,time,re,os
 os.makedirs('vues',exist_ok=True); n=0
-def adb(*a,**k): return subprocess.run(['adb',*a],capture_output=True,**k)
+def adb(*a,**k): return subprocess.run(['timeout','60','adb',*a],capture_output=True,**k)
 def sh(c): return adb('shell',c).stdout.decode(errors='replace')
 def photo(nom):
     global n; n+=1; open('p.png','wb').write(adb('exec-out','screencap','-p').stdout); subprocess.run(['magick' if __import__('shutil').which('magick') else 'convert','p.png','-resize','540x','-quality','72',f'vues/{n:02d}-{nom}.jpg'])

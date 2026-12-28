@@ -29,7 +29,7 @@ object ReglagesVue {
         c.coche(n, P.TRAD, "Proposer de traduire", "La traduction se fait dans le téléphone.", Donnees.b("traduire", true)) { Donnees.pose("traduire", it) }
         c.titre(n, "Apparence"); c.ligne(n, P.CRAYON, "Thème", Theme.t.n) { themes(n) }
         c.ligne(n, P.REMPLIT, "Taille du texte des sites", "${Donnees.i("texte", 100)} %") { n.feuille("Taille du texte des sites", null, listOf(85, 100, 115, 130, 150, 175).map { v -> Navigateur.Choix(if (v == Donnees.i("texte", 100)) P.COCHE else P.REMPLIT, "$v %") { Donnees.pose("texte", v); Moteur.r.settings.fontSizeFactor = v / 100f; n.pages.recule(); tout(n) } }) }
-        c.coche(n, P.MASQUE, "Demander le thème sombre aux sites", "Ceux qui en ont un s’affichent en sombre, Google compris.", Donnees.b("sombre", true)) { Donnees.pose("sombre", it); Moteur.r.settings.preferredColorScheme = if (it) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT }
+        c.coche(n, P.MASQUE, "Demander le thème sombre aux sites", "Ceux qui en ont un s’affichent en sombre, Google compris.", Donnees.b("sombre", true)) { Donnees.pose("sombre", it); Moteur.sombre(it) }
         c.titre(n, "Vie privée"); c.ligne(n, P.BOUCLIER, "MyBlock", "Publicités et traqueurs") { blocage(n) }; c.coche(n, P.CADENAS, "Connexions chiffrées seulement", "MySurf refuse les sites sans HTTPS.", Donnees.b("https", false)) { Donnees.pose("https", it); Moteur.r.settings.allowInsecureConnections = if (it) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL }
         c.ligne(n, P.POUBELLE, "Effacer des données", "Historique, cookies, fichiers gardés") { efface(n) { } }
         c.titre(n, "Mots de passe"); c.ligne(n, P.COFFRE, "MyVault", etatCoffre()) { coffre(n) }

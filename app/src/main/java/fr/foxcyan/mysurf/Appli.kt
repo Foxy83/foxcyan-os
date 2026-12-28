@@ -34,6 +34,8 @@ object Moteur {
     val web by lazy { GeckoWebExecutor(r) }
     var pont: WebExtension? = null
     private var pret = false
+    /** Demande aux sites leur version sombre, quel que soit le réglage d'Android. */
+    fun sombre(on: Boolean) { r.settings.preferredColorScheme = if (on) GeckoRuntimeSettings.COLOR_SCHEME_DARK else GeckoRuntimeSettings.COLOR_SCHEME_LIGHT; GeckoPreferenceController.setGeckoPref("layout.css.prefers-color-scheme.content-override", if (on) 0 else 1, GeckoPreferenceController.PREF_BRANCH_USER).accept({ if (ESSAI) Log.i("MySurf", "SOMBRE posé") }, { Log.w("MySurf", it) }) }
     fun debut(a: Appli) {
         if (pret) return; pret = true
         val b = ContentBlocking.Settings.Builder().antiTracking(ContentBlocking.AntiTracking.DEFAULT or ContentBlocking.AntiTracking.CRYPTOMINING or ContentBlocking.AntiTracking.FINGERPRINTING)
@@ -44,7 +46,7 @@ object Moteur {
             .webManifest(true).forceUserScalableEnabled(true).allowInsecureConnections(if (Donnees.b("https", false)) GeckoRuntimeSettings.HTTPS_ONLY else GeckoRuntimeSettings.ALLOW_ALL).translationsOfferPopup(false).locales(arrayOf("fr-FR", "fr", "en-US")).build()
         r = GeckoRuntime.create(a, s)
         if (ESSAI) Log.i("MySurf", "SOMBRE " + s.preferredColorScheme + " " + (a.resources.configuration.uiMode and 48))
-        r.setAutocompleteStorageDelegate(Coffre)
+        r.setAutocompleteStorageDelegate(Coffre); sombre(Donnees.b("sombre", true))
         r.webExtensionController.ensureBuiltIn("resource://android/assets/mysurf/", "pont@mysurf.foxcyan.fr").accept({ x -> ui { pont = x; x?.setMessageDelegate(Pont, "mysurf"); if (x != null) r.webExtensionController.setAllowedInPrivateBrowsing(x, true); Onglets.liste.forEach { it.brancheIcone() } } }, { Log.w("MySurf", it) })
         r.webExtensionController.ensureBuiltIn("resource://android/assets/blocage/", "blocage@mysurf.foxcyan.fr").accept({ x -> ui { if (x != null) { x.setMessageDelegate(Blocage, "mysurf"); r.webExtensionController.setAllowedInPrivateBrowsing(x, true) } } }, { Log.w("MySurf", it) })
     }
