@@ -10,7 +10,7 @@ jobs:
       - run: |
           A=$(curl -s https://dl.google.com/dl/android/maven2/com/android/tools/build/gradle/maven-metadata.xml | grep -oE '<version>9\.[0-9]+\.[0-9]+<' | tail -1 | grep -oE '[0-9.]+'); echo "AGP $A"; sed -i "s/@AGP@/$A/" build.gradle.kts
           gradle --no-daemon -q :app:assembleRelease 2>&1 | grep -vE '^w: ' | tail -80; ls -la app/build/outputs/apk/release
-          gradle --no-daemon -q :app:testReleaseUnitTest 2>&1 | grep -vE '^w: ' | tail -40; ls app/build/test-results/testReleaseUnitTest/ && grep -ho '<testsuite [^>]*>' app/build/test-results/testReleaseUnitTest/*.xml
+          gradle --no-daemon -q :app:testDebugUnitTest 2>&1 | grep -vE '^w: ' | tail -40; ls app/build/test-results/testDebugUnitTest/ && grep -ho '<testsuite [^>]*>' app/build/test-results/testDebugUnitTest/*.xml
       - run: |
           B=$(ls -d $ANDROID_HOME/build-tools/3[67]* | tail -1); mkdir sortie; for f in app/build/outputs/apk/release/*.apk; do $B/zipalign -f 4 $f sortie/$(basename $f | sed 's/app-//;s/-release-unsigned//'); done; cp $B/lib/apksigner.jar sortie/; ls -la sortie
           sed -i 's/ESSAI = false/ESSAI = true/' app/src/main/java/fr/foxcyan/mysurf/Appli.kt; gradle --no-daemon -q :app:assembleRelease 2>&1 | grep -vE '^w: ' | tail -5; $B/zipalign -f 4 app/build/outputs/apk/release/app-x86_64-release-unsigned.apk e.apk
