@@ -17,7 +17,7 @@ def ecris(t): sh('input text '+t.replace(' ','%s')); time.sleep(1)
 def journal(m):
     l=adb('logcat','-d').stdout.decode(errors='replace').split('\n'); print('-----',m); print('\n'.join(x[:300] for x in l if re.search(r'FATAL|E AndroidRuntime|MySurf|JavaScript Error|Fatal signal',x))[-5000:]); adb('logcat','-c')
 print(adb('install','-r','essai.apk').stdout.decode()); adb('logcat','-c')
-sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 1; cmd locale set-app-locales fr.foxcyan.mysurf --locales fr-FR')
+sh('settings put global window_animation_scale 0; settings put global transition_animation_scale 0; settings put global animator_duration_scale 1; true; cmd locale set-app-locales fr.foxcyan.mysurf --locales fr-FR')
 sh('am start -W -n fr.foxcyan.mysurf/.Navigateur'); time.sleep(12); photo('accueil'); journal('démarrage')
 exec(open('essai/scene.py').read())
 journal('fin')
