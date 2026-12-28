@@ -1,3 +1,4 @@
+import sys; sys.stdout.reconfigure(encoding="utf-8")
 import subprocess,time,os,json,urllib.request,base64,ctypes
 P=[]
 def photo(n):
