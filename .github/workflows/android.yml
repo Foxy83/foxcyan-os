@@ -19,7 +19,7 @@ jobs:
           cd sortie; for f in *.apk; do split -b 90m -d $f $f.; rm $f; done; git init -q -b s; git config user.name foxcyan; git config user.email foxcyan@users.noreply.github.com; git add -A; git commit -qm android; git push -qf "https://x-access-token:$JETON@github.com/${{ github.repository }}.git" s:refs/heads/moteur-android
       - name: essai sur un téléphone virtuel
         run: |
-          sudo chmod 666 /dev/kvm; S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --install "system-images;android-35;google_apis;x86_64" emulator platform-tools >/dev/null 2>&1; echo no | $S/avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6 >/dev/null
-          printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> ~/.android/avd/t.avd/config.ini; ($ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none >emu.log 2>&1 &)
+          sudo chmod 666 /dev/kvm; export ANDROID_AVD_HOME=$HOME/avd; mkdir -p $ANDROID_AVD_HOME; S=$ANDROID_HOME/cmdline-tools/latest/bin; yes | $S/sdkmanager --install "system-images;android-35;google_apis;x86_64" emulator platform-tools >/dev/null 2>&1 || true; echo no | $S/avdmanager create avd -n t -k "system-images;android-35;google_apis;x86_64" -d pixel_6 >/dev/null
+          printf 'hw.ramSize=3072\nhw.keyboard=yes\n' >> $ANDROID_AVD_HOME/t.avd/config.ini; ($ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect -camera-back none -camera-front none >emu.log 2>&1 &)
           export PATH=$PATH:$ANDROID_HOME/platform-tools; timeout 400 adb wait-for-device; for i in $(seq 90); do [ "$(adb shell getprop sys.boot_completed 2>/dev/null | tr -d '\r')" = 1 ] && break; sleep 4; done
           python3 essai/essai.py || true; for f in vues/*.jpg; do echo "=PHOTO= $(basename $f)"; base64 -w 3000 "$f"; echo; done; echo "=FIN="
