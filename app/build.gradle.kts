@@ -3,7 +3,7 @@ val gecko = "162.0.20261218144139"
 android {
     namespace = "fr.foxcyan.mysurf"
     compileSdk { version = release(37) { minorApiLevel = 2 } }
-    defaultConfig { applicationId = "fr.foxcyan.mysurf"; minSdk = 26; targetSdk = 36; versionCode = 100; versionName = "1.0.0" }
+    defaultConfig { applicationId = "fr.foxcyan.mysurf"; minSdk = 26; targetSdk = 36; versionCode = 101; versionName = "1.0.1" }
     buildFeatures { buildConfig = true }
     splits { abi { isEnable = true; reset(); include("arm64-v8a", "armeabi-v7a", "x86_64"); isUniversalApk = false } }
     buildTypes { release { isMinifyEnabled = false; isDebuggable = false } }

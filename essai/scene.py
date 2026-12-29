@@ -1,2 +1,4 @@
-def aller(u,att=9): sh(f"am start -a android.intent.action.VIEW -d '{u}' fr.foxcyan.mysurf"); time.sleep(att); print('ici',u,time.strftime('%T'),flush=True)
-aller('https://www.google.com/',9); photo('google'); aller('https://fr.wikipedia.org/wiki/Renard',9); photo('wiki'); aller('https://www.lemonde.fr/',12); photo('monde'); aller('https://surf.foxcyan.fr/',9); photo('surf'); aller('https://social.foxcyan.fr/',9); photo('social'); aller('https://m.youtube.com/',12); photo('youtube'); journal('fin')
+def aller(u,att=9): sh(f"am start -a android.intent.action.VIEW -d '{u}' fr.foxcyan.mysurf"); time.sleep(att)
+aller('https://fr.wikipedia.org/wiki/Renard',9); aller('https://surf.foxcyan.fr/',9); photo('surf')
+va("Page d’accueil",3); photo('accueil2'); va('Menu',2); va('Paramètres',2); sh('input swipe 500 1500 500 700 400'); time.sleep(2); photo('parametres')
+va('Sites visités',2); photo('coche'); sh('input keyevent 4'); time.sleep(2); photo('accueil3'); journal('fin')
