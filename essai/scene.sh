@@ -20,7 +20,7 @@ systemctl status foxcyanos-geste.service --no-pager -n 8 > $E 2>&1; U systemctl 
 F sh -c "/usr/libexec/essai-mydrop $J > $E 2>&1"; sleep 5; P 30-depart
 F notify-send -a "Capture d'écran" -i camera-photo "Capture copiée dans le presse-papiers" "Enregistrée automatiquement dans le dossier Captures d'écran de ton dossier Images"; sleep 2; P 20-premiere
 for i in $(seq 12); do F notify-send -a MyIA -i mysurf "MyIA" "Ta réponse $i est prête"; done; F notify-send -a MyMail -i mail-unread -A "a=Ouvrir" "Nouveau message" "Ta réservation est confirmée pour samedi."; sleep 7; P 21-barre
-G c,1540,876 2; P 22-volet; G k,esc 1; P 23-ferme; G k,meta_l+n 2; P 24-raccourci; G c,1478,838 2; P 25-concentration; G c,1478,838 1; G c,300,300 1; P 26-dehors
+G c,1540,876 2; P 22-volet; G k,esc 1; P 23-ferme; G k,meta_l+n 2; P 24-raccourci; G c,1516,812 2; P 25-concentration; G c,1516,812 1; G c,300,300 1; P 26-dehors
 CO() { F sh -c "echo COLLE \$(wl-paste 2>&1 | head -c 300) > $E"; sleep 1; }
 G a,250,200; G b,250,200,335,245; P 31-roue; G k,tab; P 32-face2; G k,tab; G b,335,245,451,183; P 33-vise; G r,0 3; P 34-carte; G p,60,775; G b,60,775,1200,200; P 36-sort; G r,0 1; U ls -la /var/home/foxy/Téléchargements $J > $E 2>&1
 G a,250,200; G b,250,200,800,500; G b,800,500,1350,200; G r,0 2; P 35-dehors

@@ -121,4 +121,5 @@ PlasmoidItem {
         onTait: root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5))
         onClavier: KCMUtils.KCMLauncher.openSystemSettings("kcm_keyboard")
     }
+    fullRepresentation: Item {} // sans elle, la barre n'affiche pas le coin
 }
