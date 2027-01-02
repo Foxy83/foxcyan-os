@@ -77,7 +77,12 @@ PlasmoidItem {
         // vues dans le volet : elles ne reviennent pas à l'écran en le fermant, et leurs boutons restent utilisables
         for (let i = surgies.count - 1; i >= 0; --i) { const x = surgies.index(i, 0); if (surgies.data(x, NM.Notifications.TypeRole) !== NM.Notifications.JobType) surgies.setData(x, true, NM.Notifications.DismissedRole) }
     }
-    Plasmoid.onActivated: bascule()
+    // Windows + N : le bureau veut ouvrir sa propre bulle, on la referme tout de suite et le volet prend la suite
+    property bool etait: false
+    Plasmoid.onActivated: { etait = ouvert; suite.restart() }
+    onExpandedChanged: if (expanded) referme.restart()
+    Timer { id: referme; interval: 1; onTriggered: root.expanded = false }
+    Timer { id: suite; interval: 90; onTriggered: { root.expanded = false; if (root.ouvert === root.etait) root.bascule() } }
     property real finFocus: 0
     property real reste: 0
     Timer { interval: 500; repeat: true; running: root.finFocus > 0; onTriggered: { root.reste = Math.max(0, (root.finFocus - Date.now()) / 1000); if (root.reste <= 0) { root.finFocus = 0; root.tait(); avis.active = false; avis.active = true } } }
@@ -121,5 +126,5 @@ PlasmoidItem {
         onTait: root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5))
         onClavier: KCMUtils.KCMLauncher.openSystemSettings("kcm_keyboard")
     }
-    fullRepresentation: Item {} // sans elle, la barre n'affiche pas le coin
+    fullRepresentation: Item { Layout.minimumWidth: 1; Layout.minimumHeight: 1; Layout.preferredWidth: 1; Layout.preferredHeight: 1; Layout.maximumWidth: 1; Layout.maximumHeight: 1 } // sans elle, la barre n'affiche pas le coin
 }
