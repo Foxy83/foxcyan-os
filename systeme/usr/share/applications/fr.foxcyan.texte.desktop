@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Copier le texte à l'écran
+GenericName=Texte d'une image
+Comment=Entoure une zone de l'écran, son texte est copié
+Exec=/usr/bin/foxcyanos-outil texte
+Icon=document-scan
+Terminal=false
+StartupNotify=false
+Categories=Utility;
+Keywords=texte;image;copier;lire;
+X-KDE-Shortcuts=Meta+Shift+T

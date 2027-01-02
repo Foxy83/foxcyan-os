@@ -1,0 +1,4 @@
+[D-BUS Service]
+Name=fr.foxcyan.mydrop
+Exec=/usr/libexec/foxcyanos/mydrop --veille
+SystemdService=foxcyanos-mydrop.service

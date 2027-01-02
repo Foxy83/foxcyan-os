@@ -1,0 +1,3 @@
+#!/bin/sh
+# MyDrop : la fenêtre sans fichier, la roue au milieu de l'écran avec des fichiers.
+exec /usr/libexec/foxcyanos/mydrop "$@"
