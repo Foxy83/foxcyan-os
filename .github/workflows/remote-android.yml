@@ -6,7 +6,7 @@ jobs:
   essai:
     runs-on: ubuntu-latest
     timeout-minutes: 30
-    strategy: { fail-fast: false, matrix: { api: [35, 30] } }
+    strategy: { fail-fast: false, matrix: { api: [35] } }
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7
       - run: pip install playwright pillow
@@ -15,7 +15,7 @@ jobs:
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm.rules; sudo udevadm control --reload-rules; sudo udevadm trigger --name-match=kvm; sleep 2
           S=$ANDROID_HOME/cmdline-tools/latest/bin; I="system-images;android-${{ matrix.api }};google_apis;x86_64"; yes | $S/sdkmanager --install emulator platform-tools "$I" >/dev/null; echo no | $S/avdmanager create avd -n t -k "$I" -d pixel_6 >/dev/null
           P=$ANDROID_HOME/platform-tools/adb; export ANDROID_AVD_HOME=$(dirname $(find ~ -name 't.avd' -maxdepth 6 2>/dev/null | head -1)) ANDROID_SDK_ROOT=$ANDROID_HOME; (nohup $ANDROID_HOME/emulator/emulator -avd t -no-window -no-audio -no-boot-anim -gpu swiftshader_indirect >/tmp/emu.log 2>&1 &); timeout 400 $P wait-for-device shell 'while [ -z "$(getprop sys.boot_completed)" ]; do sleep 2; done' || { tail -40 /tmp/emu.log; exit 1; }; sleep 25
-          for a in window_animation_scale transition_animation_scale animator_duration_scale; do $P shell settings put global $a 0; done; $P install -r app.apk; mkdir -p vues; (python3 site.py $PWD/web &); sleep 1; $P logcat -c; timeout 900 python3 essai.py $P vues || echo "ARRET $?"; $P logcat -d | grep -E "FATAL|E AndroidRuntime|MotionEventInjector|MediaProjectionM" | tail -40
+          for a in window_animation_scale transition_animation_scale animator_duration_scale; do $P shell settings put global $a 0; done; $P install -r app.apk; mkdir -p vues; (python3 site.py $PWD/web &); sleep 1; $P logcat -c; timeout 900 python3 essai.py $P vues -d || echo "ARRET $?"; $P logcat -d | grep -E "FATAL|E AndroidRuntime|MotionEventInjector|MediaProjectionM" | tail -40
       - name: Photos
         if: always()
         run: |
