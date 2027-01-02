@@ -1,0 +1,125 @@
+#!/usr/bin/python3
+"""Repère le geste de MyDrop : Ctrl et clic gauche tenus pendant que la souris bouge.
+
+Seul ce service lit les périphériques. Il demande au noyau de ne lui transmettre que Ctrl, Tab, le clic gauche et la molette :
+les autres touches ne lui parviennent jamais. Il ne dit à MyDrop que quatre mots : glisse, lache, tourne, et rien d'autre."""
+import array, ctypes, errno, fcntl, os, select, socket, struct, sys, time
+
+PRISE = os.environ.get("GESTE_PRISE", "/run/foxcyanos-geste/prise")
+SYN, KEY, REL, ABS, MSC, SW, LED, SND, REP, FF = 0, 1, 2, 3, 4, 5, 17, 18, 20, 21
+GAUCHE, CTRL, TAB = 272, (29, 97), 15
+X, Y, MOLETTE = 0, 1, 8
+TRAME = struct.Struct("llHHi")
+SEUIL = 14  # mouvement avant d'ouvrir la roue
+
+def _ioc(sens, num, taille): return sens << 30 | taille << 16 | ord("E") << 8 | num
+def sait(fd, genre, n):
+    b = array.array("B", bytes(96))
+    try: fcntl.ioctl(fd, _ioc(2, 0x20 + genre, 96), b)
+    except OSError: return False
+    return bool(b[n // 8] >> (n % 8) & 1)
+def filtre(fd, genre, codes):
+    """Le noyau ne transmettra que ces codes."""
+    o = bytearray(96)
+    for c in codes: o[c // 8] |= 1 << (c % 8)
+    t = ctypes.create_string_buffer(bytes(o), 96)
+    fcntl.ioctl(fd, _ioc(1, 0x93, 16), struct.pack("IIQ", genre, 96, ctypes.addressof(t)))
+
+class Veille:
+    def __init__(self):
+        os.makedirs(os.path.dirname(PRISE), exist_ok=True)
+        try: os.unlink(PRISE)
+        except FileNotFoundError: pass
+        self.s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM | socket.SOCK_NONBLOCK); self.s.bind(PRISE); os.chmod(PRISE, 0o666); self.s.listen(4)
+        self.p = select.epoll(); self.p.register(self.s, select.EPOLLIN)
+        self.libc = ctypes.CDLL(None, use_errno=True); self.ino = self.libc.inotify_init1(os.O_NONBLOCK | os.O_CLOEXEC)
+        self.libc.inotify_add_watch(self.ino, b"/dev/input", 0x100 | 0x200 | 0x4); self.p.register(self.ino, select.EPOLLIN)
+        self.app, self.clients, self.bas, self.ctrl, self.ouvert, self.trajet, self.der = {}, {}, set(), set(), False, 0, {}
+        self.cherche()
+    def cherche(self):
+        connus = set(self.app.values())
+        for n in sorted(os.listdir("/dev/input")):
+            if not n.startswith("event") or n in connus: continue
+            try: fd = os.open("/dev/input/" + n, os.O_RDONLY | os.O_NONBLOCK | os.O_CLOEXEC)
+            except OSError: continue
+            souris, clavier = sait(fd, KEY, GAUCHE), sait(fd, KEY, CTRL[0])
+            if not (souris or clavier): os.close(fd); continue
+            try:
+                for g in (REL, ABS, MSC, SW, LED, SND, REP, FF): filtre(fd, g, ())
+                filtre(fd, KEY, (GAUCHE, TAB) + CTRL)
+            except OSError as e: print("filtre refusé pour", n, e, file=sys.stderr); os.close(fd); continue  # sans filtre, on ne lit pas
+            self.app[fd] = n; self.p.register(fd, select.EPOLLIN)
+    def oublie(self, fd):
+        try: self.p.unregister(fd)
+        except (OSError, ValueError): pass
+        os.close(fd); self.app.pop(fd, None); self.der.pop(fd, None)
+        self.bas.discard(fd); self.ctrl = {c for c in self.ctrl if c[0] != fd}; self.suit()
+    def mouvement(self, oui):
+        for fd in list(self.app):
+            try:
+                filtre(fd, REL, (X, Y, MOLETTE) if oui else ()); filtre(fd, ABS, (X, Y) if oui else ())
+            except OSError: pass
+        self.trajet = 0; self.der = {}; self.suivi = oui
+    suivi = False
+    def dit(self, mot):
+        for fd, c in list(self.clients.items()):
+            try: c.send(mot.encode() + b"\n")
+            except OSError: self.part(fd)
+    def part(self, fd):
+        c = self.clients.pop(fd, None)
+        if c:
+            try: self.p.unregister(fd)
+            except (OSError, ValueError): pass
+            c.close()
+    def suit(self):
+        pret = bool(self.bas) and (bool(self.ctrl) or self.ouvert) and bool(self.clients)
+        if pret != self.suivi: self.mouvement(pret)
+        if self.ouvert and not self.bas: self.ouvert = False; self.dit("lache")
+    def lit(self, fd):
+        try: d = os.read(fd, TRAME.size * 64)
+        except BlockingIOError: return
+        except OSError: return self.oublie(fd)
+        if not d: return self.oublie(fd)
+        for _, _, g, c, v in TRAME.iter_unpack(d[:len(d) // TRAME.size * TRAME.size]):
+            if g == KEY:
+                if c == GAUCHE: (self.bas.add if v else self.bas.discard)(fd)
+                elif c in CTRL: (self.ctrl.add if v else self.ctrl.discard)((fd, c))
+                elif c == TAB and v == 1 and self.ouvert: self.dit("tourne")
+                self.suit()
+            elif self.suivi and g == REL:
+                if c == MOLETTE:
+                    if self.ouvert: self.dit("tourne")
+                else: self.trajet += abs(v)
+            elif self.suivi and g == ABS:
+                a = self.der.get((fd, c)); self.der[(fd, c)] = v
+                if a is not None: self.trajet += min(abs(v - a), 40)
+        if self.suivi and not self.ouvert and self.trajet >= SEUIL: self.ouvert = True; self.dit("glisse")
+    def accueille(self):
+        try: c, _ = self.s.accept()
+        except OSError: return
+        uid = struct.unpack("3i", c.getsockopt(socket.SOL_SOCKET, socket.SO_PEERCRED, 12))[1]
+        if not ici(uid) or len(self.clients) > 7: c.close(); return
+        c.setblocking(False); self.clients[c.fileno()] = c; self.p.register(c.fileno(), select.EPOLLIN)
+    def va(self):
+        while True:
+            for fd, _ in self.p.poll():
+                if fd == self.s.fileno(): self.accueille()
+                elif fd == self.ino:
+                    try: os.read(self.ino, 8192)
+                    except OSError: pass
+                    time.sleep(.2); self.cherche()
+                elif fd in self.clients:
+                    try: vivant = self.clients[fd].recv(64)
+                    except BlockingIOError: continue
+                    except OSError: vivant = b""
+                    if not vivant: self.part(fd); self.suit()
+                elif fd in self.app: self.lit(fd)
+def ici(uid):
+    """Seule la personne devant l'écran reçoit le signal."""
+    if os.environ.get("GESTE_LIBRE"): return True
+    try:
+        for l in open("/run/systemd/seats/seat0"):
+            if l.startswith("ACTIVE_UID="): return l.strip() == "ACTIVE_UID=%d" % uid
+    except OSError: pass
+    return False
+if __name__ == "__main__": Veille().va()

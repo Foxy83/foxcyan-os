@@ -1,0 +1,16 @@
+[Unit]
+Description=MyDrop : convertir, renommer et enregistrer en glissant
+PartOf=graphical-session.target
+After=graphical-session.target plasma-kwin_wayland.service
+ConditionUser=!@system
+ConditionKernelCommandLine=!foxcyan.sansechec=1
+
+[Service]
+Type=dbus
+BusName=fr.foxcyan.mydrop
+ExecStart=/usr/libexec/foxcyanos/mydrop --veille
+Restart=on-failure
+RestartSec=8
+
+[Install]
+WantedBy=graphical-session.target

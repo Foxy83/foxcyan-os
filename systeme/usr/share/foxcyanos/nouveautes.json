@@ -1,4 +1,15 @@
 [
+  { "version": "0.8", "titre": "MyDrop, et une nouvelle barre", "points": [
+    "Nouvelle barre, plus sobre : langue, heure et cloche à droite, icônes cachées derrière la flèche",
+    "Un clic sur l’heure ouvre les notifications rangées par appli, le calendrier et un minuteur de concentration (ou Windows + N)",
+    "Corrigé : la première notification ne s’affichait pas toujours",
+    "MyDrop : glisse un fichier avec Ctrl, une roue s’ouvre sous la souris pour le convertir, l’alléger, le renommer ou le compresser",
+    "Ça marche partout : MyFiles, MySurf, MyServ, et même une image prise sur une page web",
+    "Le fichier obtenu attend dans une petite carte : glisse-le directement dans ta discussion",
+    "Tout se fait sur ton PC, rien n’est envoyé sur Internet",
+    "Windows + Ctrl + T : garde une fenêtre toujours au-dessus des autres",
+    "Windows + Maj + C : pipette, pour copier la couleur d’un point de l’écran",
+    "Windows + Maj + T : copie le texte d’une image ou d’une vidéo" ] },
   { "version": "0.7", "titre": "Tous les réglages au même endroit", "points": [
     "Paramètres remplace les autres fenêtres de réglages : écran, son, réseau, fenêtres, clavier, mises à jour et dépannage",
     "Mises à jour dans Paramètres, avec un bouton pour revenir à la version d’avant",

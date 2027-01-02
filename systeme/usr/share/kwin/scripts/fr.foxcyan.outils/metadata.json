@@ -1,0 +1,15 @@
+{
+    "KPackageStructure": "KWin/Script",
+    "KPlugin": {
+        "Authors": [{ "Name": "Foxcyan" }],
+        "Description": "Fenêtre toujours au-dessus, et MyDrop discret pendant le plein écran",
+        "EnabledByDefault": true,
+        "Icon": "window-keep-above",
+        "Id": "fr.foxcyan.outils",
+        "License": "MIT",
+        "Name": "Outils Foxcyan",
+        "Version": "1.0"
+    },
+    "X-Plasma-API": "javascript",
+    "X-Plasma-MainScript": "code/main.js"
+}

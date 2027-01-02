@@ -1,0 +1,172 @@
+#!/usr/bin/python3
+"""MyDrop : la roue qui s'ouvre sous la souris quand on glisse un fichier avec Ctrl, et les cartes des fichiers obtenus."""
+import os, shutil, signal, socket, subprocess, sys, threading
+ICI = os.environ.get("MYDROP_PAGES", "/usr/share/foxcyanos/mydrop"); sys.path.insert(0, ICI); sys.dont_write_bytecode = True
+import moteur as M
+from PyQt6.QtCore import QByteArray, QCoreApplication, QObject, QRect, QSocketNotifier, QTimer, QUrl, pyqtClassInfo, pyqtProperty, pyqtSignal, pyqtSlot, Qt
+from PyQt6.QtDBus import QDBusConnection, QDBusInterface
+from PyQt6.QtGui import QDesktopServices, QGuiApplication, QIcon, QImage, QRegion
+from PyQt6.QtQml import QQmlApplicationEngine
+from PyQt6.QtQuick import QQuickWindow
+
+NOM = "fr.foxcyan.mydrop"; PRISE = os.environ.get("GESTE_PRISE", "/run/foxcyanos-geste/prise")
+TEXTES = ("text/html", "text/x-moz-url", "application/x-moz-file-promise-url", "application/x-moz-file-promise-dest-filename")
+
+def adresse(u): return bytes(u.toEncoded()).decode() if isinstance(u, QUrl) else str(u)
+
+@pyqtClassInfo("D-Bus Interface", NOM)
+class Bus(QObject):
+    """Ce que le reste du système peut demander à MyDrop."""
+    demande = pyqtSignal(list); ecran = pyqtSignal(bool); fenetre = pyqtSignal()
+    @pyqtSlot(bool)
+    def plein(self, oui): self.ecran.emit(oui)
+    @pyqtSlot("QStringList")
+    def depose(self, fichiers): self.demande.emit(list(fichiers))
+    @pyqtSlot()
+    def ouvre(self): self.fenetre.emit()
+
+class Drop(QObject):
+    glisse = pyqtSignal(); lache = pyqtSignal(); tourne = pyqtSignal(); milieu = pyqtSignal("QVariantList"); change = pyqtSignal(); montre = pyqtSignal()
+    carte = pyqtSignal("QVariantMap"); maj = pyqtSignal(int, "QVariantMap"); reglagesChange = pyqtSignal(); gesteChange = pyqtSignal()
+    def __init__(self, app):
+        super().__init__(); self.app = app; self.plein_ = False; self.taches = {}; self.n = 0; self.tenus = {}; self.prise = None; self.note = None; self.essai = 0; self.vu = False
+        self.retente = QTimer(self, interval=4000, singleShot=True); self.retente.timeout.connect(self.branche)
+    # ---- le geste, signalé par le service du système
+    def branche(self):
+        if self.prise or not M.reglages()["geste"]: return
+        s = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM | socket.SOCK_NONBLOCK)
+        try: s.connect(PRISE)
+        except OSError: s.close(); self.retente.start(); return
+        self.prise = s; self.note = QSocketNotifier(s.fileno(), QSocketNotifier.Type.Read, self); self.note.activated.connect(self.entend); self.reste = b""; self.gesteChange.emit()
+    def debranche(self):
+        self.retente.stop()
+        if self.prise: self.note.setEnabled(False); self.note.deleteLater(); self.prise.close(); self.prise = self.note = None; self.gesteChange.emit()
+    def entend(self):
+        try: d = self.prise.recv(256)
+        except BlockingIOError: return
+        except OSError: d = b""
+        if not d: self.debranche(); self.retente.start(); return
+        *l, self.reste = (self.reste + d).split(b"\n")
+        for m in l:
+            if m == b"glisse" and not self.plein_: self.glisse.emit()
+            elif m == b"lache": self.lache.emit()
+            elif m == b"tourne": self.tourne.emit()
+    def plein(self, oui): self.plein_ = oui
+    # ---- la roue
+    def _lu(self, urls, textes): return M.lit_glisse([adresse(u) for u in urls], {k: bytes(v).decode("utf-16-le" if bytes(v)[1:2] == b"\0" else "utf-8", "replace").strip("\0") for k, v in textes.items() if not k.startswith("image/")} | {k: "" for k in textes if k.startswith("image/")})
+    @pyqtSlot("QVariantList", "QVariantMap", result="QVariantMap")
+    def regarde(self, urls, textes):
+        l = self._lu(urls, {k: v if isinstance(v, (bytes, QByteArray)) else str(v).encode() for k, v in textes.items()})
+        f = l["fichiers"]; dos = sum(os.path.isdir(x) for x in f); web = not f
+        if f: e = [M.ext(x) for x in f if not os.path.isdir(x)]
+        else: e = [x or ("jpg" if l["image"] else "") for x in map(M.ext_adresse, l["adresses"])] or (["png"] if l["image"] else [])
+        if not f and not e: return {"n": 0, "faces": []}
+        n = len(f) or len(e); u = {M.MEME.get(x, x).upper() for x in e}
+        quoi = ("Dossier" if n == 1 else "%d dossiers" % n) if dos == n else ("1 × " if n == 1 else "%d × " % n) + u.pop() if len(u) == 1 and not dos and e[0] else "1 fichier" if n == 1 else "%d fichiers" % n
+        return {"n": n, "quoi": quoi, "web": web, "faces": M.choix(e, web, dos)}
+    @pyqtSlot(str, "QVariantList", "QVariantMap")
+    def depose(self, cle, urls, textes):
+        t = {k: bytes(v) if isinstance(v, (bytes, QByteArray)) else str(v).encode() for k, v in textes.items()}
+        brut = next((v for k, v in sorted(t.items(), key=lambda x: x[0] != "image/png") if k.startswith("image/") and len(v) > 60), None)
+        self.traite(cle, self._lu(urls, t), brut)
+    @pyqtSlot(str, "QVariantList")
+    def prend(self, cle, fichiers): self.traite(cle, {"fichiers": [str(f) for f in fichiers], "adresses": [], "nom": ""}, None)
+    def traite(self, cle, l, brut):
+        self.n += 1; i = self.n; self.taches[i] = {"arret": False, "p": None}; nom = cle.removeprefix("a:"); t = M.OUTILS.get(nom, (nom.split("@")[0].upper(),))[0] if cle.startswith("a:") else M.FORMATS.get(cle, (cle.upper(),))[0]
+        premier = os.path.basename((l["fichiers"] or [l["nom"] or M.lettres(os.path.basename(M.urllib.parse.unquote(M.urllib.parse.urlsplit((l["adresses"] or [""])[0]).path))) or "image"])[0].rstrip("/"))
+        self.carte.emit({"id": i, "titre": premier, "cible": t, "etat": "va", "part": -1.0, "dit": "", "chemin": "", "vignette": "", "nb": 1, "saisie": False, "origine": ""})
+        threading.Thread(target=self.travaille, args=(i, cle, l, brut), daemon=True).start()
+    def travaille(self, i, cle, l, brut):
+        dit = lambda **k: self.maj.emit(i, k); tmp = None
+        try:
+            f = list(l["fichiers"]); simple = cle in ("a:garde", "a:renomme")
+            if not f:  # venu d'une page : d'abord le rapporter
+                d = M.telechargements() if simple else (tmp := M.passage()); dit(dit="Téléchargement")
+                f = [M.telecharge(u, brut, l["nom"], d, lambda v: dit(part=float(v))) for u in l["adresses"]] or ([M.ecrit(d, l["nom"] or "image", "png", brut)] if brut else [])
+                if not f: raise M.Souci("Rien à récupérer ici.")
+            if self.taches[i]["arret"]: raise M.Souci("Annulé.")
+            if cle == "a:renomme": return dit(etat="nom", **self.resume(f), dit="", saisie=True)
+            if cle == "a:garde": return dit(etat="fait", **self.resume(f), dit="Dans Téléchargements")
+            dit(dit="Conversion", part=-1.0); d = M.telechargements() if tmp else M.destination(f[0])
+            o = M.transforme(cle, f, d, lambda v: dit(part=float(v)), lambda p: self.taches[i].update(p=p))
+            avant, apres = sum(map(self.poids, f)), sum(map(self.poids, o)); p = "" if cle != "a:allege" or not avant else "%d %% plus léger" % round(100 - 100 * apres / avant) if apres < avant else "Déjà au plus léger"
+            dit(etat="fait", **self.resume(o), dit=p or ("Dans Téléchargements" if d == M.telechargements() else "À côté de l’original"), vient=f[0] if not tmp else "")
+        except M.Souci as x: dit(etat="rate", dit=str(x))
+        except Exception as x: print("MyDrop :", repr(x), file=sys.stderr); dit(etat="rate", dit="Quelque chose a coincé. Réessaie.")
+        finally:
+            if tmp: shutil.rmtree(tmp, ignore_errors=True)
+    def poids(self, c): return os.path.getsize(c) if os.path.isfile(c) else 0
+    def resume(self, f):
+        c = f[0]; n = len(f); e = M.ext(c); t = M.taille(sum(map(self.poids, f))) if os.path.isfile(c) else ""
+        vig = QUrl.fromLocalFile(c).toString() if M.genre(e) in ("image", "dessin") and e in ("png", "jpg", "jpeg", "webp", "gif", "svg", "avif", "ico", "bmp") and self.poids(c) < 60 << 20 else ""
+        return {"titre": os.path.basename(c) if n == 1 else "%d fichiers" % n, "chemin": c, "fichiers": [QUrl.fromLocalFile(x).toString() for x in f], "liste": list(f), "nb": n, "poids": t, "vignette": vig, "sorte": (e or "dossier").upper()[:6]}
+    @pyqtSlot(int)
+    def arrete(self, i):
+        t = self.taches.get(i, {}); t["arret"] = True
+        if t.get("p"): t["p"].kill()
+    @pyqtSlot(int, "QVariantList", str, result=str)
+    def renomme(self, i, liste, nom):
+        """Un nom pour un fichier, ou un nom suivi d'un numéro pour plusieurs. Rend la faute, ou rien."""
+        try:
+            l = [str(x) for x in liste]; o = []
+            base = os.path.splitext(nom)[0] if M.ext(nom) == M.ext(l[0]) and M.ext(nom) else nom
+            if len(l) > 1:
+                z = len(str(len(l))); cibles = ["%s %s" % (base, str(k + 1).zfill(z)) for k in range(len(l))]
+                for c, b in zip(l, cibles):
+                    n = os.path.join(os.path.dirname(c), M.lettres(b) + ("." + M.ext(c) if M.ext(c) else ""))
+                    if os.path.lexists(n) and n not in l: raise M.Souci("« %s » existe déjà ici." % os.path.basename(n))
+                for c, b in zip(l, cibles): o.append(M.renomme(c, b))
+            else: o = [M.renomme(l[0], nom)]
+        except M.Souci as x: return str(x)
+        except OSError: return "Ce fichier ne peut pas être renommé ici."
+        self.maj.emit(i, {"etat": "fait", **self.resume(o), "dit": "Renommé", "saisie": False}); return ""
+    @pyqtSlot(str)
+    def ouvre(self, c): QDesktopServices.openUrl(QUrl.fromLocalFile(c))
+    @pyqtSlot(str)
+    def dossier(self, c):
+        b = QDBusInterface("org.freedesktop.FileManager1", "/org/freedesktop/FileManager1", "org.freedesktop.FileManager1", QDBusConnection.sessionBus())
+        b.asyncCall("ShowItems", [QUrl.fromLocalFile(c).toString()], "")
+    @pyqtSlot("QVariantList")
+    def copie(self, urls):
+        from PyQt6.QtCore import QMimeData
+        m = QMimeData(); u = [QUrl(adresse(x)) for x in urls]; m.setUrls(u)
+        if len(u) == 1 and not (g := QImage(u[0].toLocalFile())).isNull() and g.width() * g.height() < 40_000_000: m.setImageData(g)
+        QGuiApplication.clipboard().setMimeData(m)
+    @pyqtSlot(QQuickWindow, float, float, float)
+    def zone(self, f, x, y, r):
+        """La roue ne prend que sa place : autour, le fichier se dépose comme d'habitude."""
+        f.setMask(QRegion(QRect(round(x - r), round(y - r), round(2 * r), round(2 * r)), QRegion.RegionType.Ellipse) if r > 0 else QRegion())
+    @pyqtSlot(str, result=str)
+    def base(self, c): n = os.path.basename(c); e = M.ext(n) if os.path.isfile(c) else ""; return n[:-len(e) - 1] if e else n
+    # ---- fenêtre
+    @pyqtProperty(bool, notify=reglagesChange)
+    def geste(self): return M.reglages()["geste"]
+    @geste.setter
+    def geste(self, v): M.regle(geste=bool(v)); (self.branche if v else self.debranche)(); self.reglagesChange.emit()
+    @pyqtProperty(str, notify=reglagesChange)
+    def ou(self): return M.reglages()["ou"]
+    @ou.setter
+    def ou(self, v): M.regle(ou="origine" if v == "origine" else "telechargements"); self.reglagesChange.emit()
+    @pyqtProperty(bool, notify=gesteChange)
+    def pret(self): return self.prise is not None
+
+def appelle(methode, *a):
+    i = QDBusInterface(NOM, "/", NOM, QDBusConnection.sessionBus()); i.setTimeout(8000); r = i.call(methode, *a); return not r.errorName()
+
+def principal():
+    os.environ.setdefault("QT_QUICK_CONTROLS_STYLE", "Basic")
+    veille = "--veille" in sys.argv; fichiers = [os.path.abspath(a) for a in sys.argv[1:] if not a.startswith("--") and os.path.exists(a)]
+    QCoreApplication.setApplicationName("MyDrop"); app = QGuiApplication(sys.argv[:1]); app.setDesktopFileName(NOM); app.setApplicationDisplayName("MyDrop"); app.setWindowIcon(QIcon.fromTheme(NOM)); app.setQuitOnLastWindowClosed(False)
+    bus = QDBusConnection.sessionBus()
+    if not veille and "--seul" not in sys.argv:  # la roue vit déjà dans la session : on lui passe la demande
+        if (appelle("depose", fichiers) if fichiers else appelle("ouvre")): return 0
+    d = Drop(app); b = Bus(); b.ecran.connect(d.plein); b.demande.connect(lambda l: d.milieu.emit(l)); b.fenetre.connect(d.montre)
+    bus.registerObject("/", b, QDBusConnection.RegisterOption.ExportAllSlots)
+    if not bus.registerService(NOM) and veille: print("MyDrop est déjà là", file=sys.stderr); return 0
+    e = QQmlApplicationEngine(); e.rootContext().setContextProperty("drop", d); e.load(QUrl.fromLocalFile(ICI + "/MyDrop.qml"))
+    if not e.rootObjects(): return 1
+    d.branche(); threading.Thread(target=M.menage, daemon=True).start()
+    signal.signal(signal.SIGTERM, lambda *_: app.quit()); signal.signal(signal.SIGINT, signal.SIG_DFL)
+    if not veille: QTimer.singleShot(0, lambda: d.milieu.emit(fichiers) if fichiers else d.montre.emit())
+    r = app.exec(); del e; return r
+if __name__ == "__main__": sys.exit(principal())

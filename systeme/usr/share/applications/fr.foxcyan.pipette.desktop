@@ -1,0 +1,12 @@
+[Desktop Entry]
+Type=Application
+Name=Pipette
+GenericName=Code d'une couleur
+Comment=Clique n'importe où sur l'écran, le code de la couleur est copié
+Exec=/usr/bin/foxcyanos-outil pipette
+Icon=color-picker
+Terminal=false
+StartupNotify=false
+Categories=Utility;Graphics;
+Keywords=couleur;pipette;hexadécimal;
+X-KDE-Shortcuts=Meta+Shift+C

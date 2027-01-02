@@ -96,10 +96,10 @@ gabarit=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/c
 { cat /usr/share/foxcyanos/barre.js; echo 'barre(new Panel);'; } > "$gabarit"
 maj=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates; rm -f "$maj/bazzite-pins.js"
 cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxcyanos-04.js"
-cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcyanos-05.js"; ls "$maj"
+cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcyanos-05.js"; cp /usr/share/foxcyanos/barre-08.js "$maj/foxcyanos-08.js"; ls "$maj"
 # le centre de notifications de FoxcyanOS prend la place de celui d'origine : deux à la fois afficheraient tout en double
 rm /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
-for m in taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
+ls /usr/lib64/qt6/qml/org/kde/plasma/workspace/components | sed "s/^/FOXCYAN composant : /"; for m in kwindowsystem notification plasma/workspace/components taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
 for f in fr.foxcyan.barre fr.foxcyan.notifs fr.foxcyan.maj; do test -f "/usr/share/plasma/plasmoids/$f/contents/ui/main.qml"; done
 
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
@@ -128,6 +128,16 @@ systemctl list-unit-files '*updat*' '*upgrad*' '*uupd*' --no-pager | sed 's/^/FO
 command -v skopeo || dnf5 -y install skopeo; command -v bootc rpm-ostree notify-send
 bash /ctx/fabrique/paquets.sh | tee /usr/share/foxcyanos/paquets.json; jq -e . /usr/share/foxcyanos/paquets.json; jq -e --arg v "$VERSION" 'map(select(.version == $v)) | length == 1' /usr/share/foxcyanos/nouveautes.json
 chmod 0644 /usr/share/foxcyanos/{paquets,nouveautes}.json
+# ---- MyDrop et les outils d'écran ----
+chmod 0755 /usr/bin/mydrop /usr/bin/foxcyanos-outil
+python3 -c 'from PyQt6 import QtQml, QtQuick, QtDBus' 2>/dev/null || dnf5 -y install python3-pyqt6
+rpm -q tesseract tesseract-langpack-fra tesseract-langpack-eng || dnf5 -y install tesseract tesseract-langpack-fra tesseract-langpack-eng
+command -v spectacle || dnf5 -y install spectacle
+python3 -c 'from PyQt6 import QtQml, QtQuick, QtDBus'; tesseract --list-langs | grep -qx fra; command -v spectacle wl-copy ffmpeg tesseract
+for x in pipette texte; do desktop-file-validate "/usr/share/applications/fr.foxcyan.$x.desktop"; ln -sf "../applications/fr.foxcyan.$x.desktop" "/usr/share/kglobalaccel/fr.foxcyan.$x.desktop"; done; desktop-file-validate /usr/share/applications/fr.foxcyan.mydrop.desktop
+for f in /usr/libexec/foxcyanos/{geste,mydrop} /usr/share/foxcyanos/mydrop/moteur.py; do python3 -c "compile(open('$f').read(), '$f', 'exec')"; done
+MYDROP_MOTEUR=/usr/lib/foxcyanos/mydrop/filee-cli PG=/usr/share/foxcyanos/mydrop HOME=/tmp python3 /ctx/fabrique/mydrop-essai.py
+systemctl enable foxcyanos-geste.service; systemctl --global enable foxcyanos-mydrop.service
 # ---- MyRemote : accès à distance, fermé tant que la personne ne l'active pas ----
 paq=(); for x in "webrtcbin gstreamer1-plugins-bad-free" "nicesrc libnice-gstreamer1" "vp8enc gstreamer1-plugins-good" "opusenc gstreamer1-plugins-base" "pipewiresrc pipewire-gstreamer" "pulsesrc gstreamer1-plugins-good" "videoconvertscale gstreamer1-plugins-base"; do gst-inspect-1.0 "${x% *}" >/dev/null 2>&1 || paq+=("${x#* }"); done
 command -v gst-inspect-1.0 >/dev/null || paq+=(gstreamer1 gstreamer1-plugins-base gstreamer1-plugins-good gstreamer1-plugins-bad-free libnice-gstreamer1 pipewire-gstreamer); command -v wl-copy >/dev/null || paq+=(wl-clipboard); command -v pactl >/dev/null || paq+=(pulseaudio-utils)

@@ -1,0 +1,17 @@
+#!/bin/bash
+# Petits outils de FoxcyanOS : pipette (code d'une couleur) et texte (celui d'une zone de l'écran).
+avis() { notify-send -a "$1" -i "$2" -t 5000 "$3" "$4"; }
+case "${1:-}" in
+pipette)
+  r=$(busctl --user --timeout=120 call org.kde.KWin /ColorPicker org.kde.kwin.ColorPicker pick 2>/dev/null) || exit 0 # annulée avec Échap
+  n=${r##* }; [[ "$n" =~ ^[0-9]+$ ]] || exit 0
+  h=$(printf '#%06X' $((n & 0xFFFFFF))); printf %s "$h" | wl-copy
+  d=$(mktemp -d -p "${XDG_RUNTIME_DIR:-/tmp}"); printf '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 64 64"><rect x="4" y="4" width="56" height="56" rx="16" fill="%s" stroke="#eafcff" stroke-width="3"/></svg>' "$h" > "$d/couleur.svg"
+  avis Pipette "$d/couleur.svg" "$h" "Rouge $((n >> 16 & 255)), vert $((n >> 8 & 255)), bleu $((n & 255)). Le code est copié."; sleep 6; rm -rf "$d" ;;
+texte)
+  d=$(mktemp -d -p "${XDG_RUNTIME_DIR:-/tmp}"); trap 'rm -rf "$d"' EXIT
+  spectacle -b -n -r -o "$d/zone.png" 2>/dev/null; [[ -s "$d/zone.png" ]] || exit 0
+  t=$(tesseract "$d/zone.png" - -l fra+eng --psm 6 2>/dev/null | sed -e 's/[[:space:]]*$//' -e '/./,$!d')
+  if [[ -n "$t" ]]; then printf %s "$t" | wl-copy; avis "Texte à l'écran" document-scan "Texte copié" "$(head -c 180 <<< "$t")"; else avis "Texte à l'écran" document-scan "Aucun texte trouvé" "Essaie avec une zone plus grande ou plus nette."; fi ;;
+*) echo "foxcyanos-outil pipette | texte"; exit 2 ;;
+esac

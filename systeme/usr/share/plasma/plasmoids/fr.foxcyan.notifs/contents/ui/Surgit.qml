@@ -18,13 +18,17 @@ Window {
     transientParent: null
     flags: Qt.FramelessWindowHint | Qt.WindowDoesNotAcceptFocus
     width: 400
-    height: Math.max(1, Math.min(Screen.height * 0.8, hauteur))
+    height: Math.max(70, Math.min(Screen.height * 0.8, hauteur))
     property real hauteur: 160
     readonly property real voulue: liste.contentHeight + 28
     onVoulueChanged: if (voulue > hauteur) { rentre.stop(); hauteur = voulue } else rentre.restart()
-    Timer { id: rentre; interval: 420; onTriggered: f.hauteur = f.voulue }
-    // le compte du modèle : celui de la liste n'est à jour qu'une fois la fenêtre affichée
-    visible: !cache && ((modele ? modele.count : 0) > 0 || rentre.running)
+    Timer { id: rentre; interval: 420; onTriggered: f.hauteur = Math.max(70, f.voulue) } // jamais à zéro : une liste sans hauteur ne crée pas ses cartes, et la première notification ne se voyait pas
+    // on compte nous-mêmes, une fois le modèle rangé : son « count » prévient trop tôt, et la première notification restait cachée jusqu'à la suivante
+    property int nb: 0
+    function compte() { nb = modele ? modele.rowCount() : 0 }
+    onModeleChanged: compte()
+    Connections { target: f.modele; function onRowsInserted() { Qt.callLater(f.compte) } function onRowsRemoved() { Qt.callLater(f.compte) } function onModelReset() { Qt.callLater(f.compte) } function onCountChanged() { Qt.callLater(f.compte) } }
+    visible: !cache && (nb > 0 || rentre.running)
     LayerShell.Window.scope: "notification"
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorRight
