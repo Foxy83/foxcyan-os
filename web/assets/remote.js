@@ -85,7 +85,7 @@
   function range() { ouvreVolet(false); $('#cote').hidden = bas.hidden = true; zoome(1, 0, 0); T = null; }
   function veille(on) { if (!on) { if (reste) reste.release().catch(function () {}); reste = null; } else if (navigator.wakeLock) navigator.wakeLock.request('screen').then(function (x) { if (S) reste = x; else x.release(); }, function () {}); } var reste = null;
   function coupe(s, t, d) {
-    if (!s || s.fini) return; s.fini = true; clearInterval(s.net); if (fen.open) fen.close(); veille(false); if (s.appel) api('fin', { appel: s.appel }).catch(function () {}); try { s.pc && s.pc.close(); } catch (e) {} video.srcObject = null; range(); appli('ecran:0'); if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
+    if (!s || s.fini) return; s.fini = true; clearInterval(s.net); if (fen.open) fen.close(); veille(false); if (s.appel) api('fin', { appel: s.appel }).catch(function () {}); try { s.pc && s.pc.close(); } catch (e) {} video.srcObject = null; if ($('#nondoigt')) $('#nondoigt').remove(); range(); appli('ecran:0'); if (document.fullscreenElement) document.exitFullscreen().catch(function () {});
     if (t) dis(t, d, true); else retour();
   }
   function retour() { S = null; B.classList.remove('loin'); ecran.hidden = true; $('#accueil').hidden = false; dernier = ''; liste(); if (history.state && history.state.loin) history.back(); }
@@ -113,9 +113,23 @@
     else if (d.t === 'non') coupe(s, 'Accès refusé', d.bloque ? 'Trop de codes faux. Ce PC refuse les connexions pendant ' + d.bloque + ' minutes.' : 'Le code n’est pas bon.');
     else if (d.t === 'copie') { try { if (d.v) await metsPP(d.v); dit(d.v ? 'Texte copié ici.' : s.tel ? 'Choisis d’abord un texte sur le téléphone.' : 'Le presse-papiers du PC est vide.'); } catch (e) { dit('Ton navigateur refuse le presse-papiers.'); } }
     else if (d.t === 'ecrans') recoitEcrans(s, d);
+    else if (d.t === 'doigt') commande(s, !!d.v);
+    else if (d.t === 'dit' && s.p.sys === 'android' && /sans pouvoir le toucher/.test(d.v)) commande(s, false); // MyRemote Android 1.0.0
     else if (d.t === 'dit') dit(String(d.v || '').slice(0, 200));
     else if (d.t === 'panne') coupe(s, 'L’écran ne s’ouvre pas', d.v || 'Le PC n’a pas pu partager son écran.');
     else if (d.t === 'fin') { s.motif = d.v || 'Connexion coupée depuis le PC.'; setTimeout(function () { coupe(s, 'La connexion est terminée', s.motif); }, 400); }
+  }
+  /* le téléphone montre son écran, mais son propriétaire n'a pas encore permis qu'on le touche */
+  function commande(s, ok) {
+    var a = $('#nondoigt'), avant = s.muet; s.muet = !ok; if (a) a.remove();
+    if (ok) { if (avant) { if (fen.open) fen.close(); dit('C’est bon, tu peux commander le téléphone.'); } return; }
+    ecran.append(h('div', { id: 'nondoigt', role: 'status' }, h('p', null, h('b', { text: 'Tu vois le téléphone, mais tu ne peux pas encore le toucher.' }), ' Il manque une autorisation dessus.'), h('button', { type: 'button', class: 'bt p', onclick: aideDoigt, text: 'Comment faire' })));
+  }
+  function aideDoigt() {
+    boite(h('h2', { text: 'Commander le téléphone' }), h('p', { text: 'Android demande que tu le permettes toi-même, sur le téléphone. Une seule fois suffit.' }), h('ol', null,
+      h('li', { text: 'Dans MyRemote, onglet « Ce téléphone », touche « Activer » à côté de « Commander ce téléphone », puis « Ouvrir les réglages ».' }),
+      h('li', { text: 'Ouvre « Applications installées » ou « Services téléchargés », choisis MyRemote et active-le.' }),
+      h('li', { text: 'Android répond « Paramètre restreint » ? Ouvre la fiche de l’appli MyRemote, touche ⋮ en haut à droite, « Autoriser les paramètres restreints », puis recommence l’étape 2.' })), h('div', { class: 'ac' }, h('button', { type: 'button', class: 'bt p', onclick: function () { fen.close(); ecran.focus(); }, text: 'Compris' })));
   }
   function mesure(s) { if (!s.pc) return; s.pc.getStats().then(function (r) { r.forEach(function (x) { if (x.type === 'inbound-rtp' && x.kind === 'video') { var a = s.av || {}, dp = x.packetsLost - (a.l || 0), dr = x.packetsReceived - (a.r || 0), img = (x.framesDecoded || 0) - (a.f || 0); s.av = { l: x.packetsLost, r: x.packetsReceived, f: x.framesDecoded || 0 }; var pt = dp > 0 ? dp / (dp + dr) : 0; dis2({ t: 'net', p: Math.round(pt * 1000) / 1000 }); if (s.info) { var oc = x.bytesReceived - (a.o || 0); s.av.o = x.bytesReceived; s.info.textContent = x.frameWidth ? x.frameWidth + ' × ' + x.frameHeight + ', ' + Math.round(img / 2) + ' i/s' + (a.o ? ', ' + (oc * 4 / 1e6).toFixed(1).replace('.', ',') + ' Mbit/s' : '') : ''; } } }); }).catch(function () {}); }
 

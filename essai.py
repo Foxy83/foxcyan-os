@@ -29,7 +29,7 @@ sh(f"input text {PIN}"); sh("input keyevent 61"); sh(f"input text {PIN}"); sh("i
 if cherche("A single app|Une seule appli|Share one app", 2): touche("A single app|Une seule appli|Share one app"); touche("Entire screen|Écran entier|Share entire screen")
 touche("Start now|Start|Share screen|Next|Commencer|Partager l.écran|Démarrer", 5); time.sleep(5); photo("actif")
 print("service:", "Partage" in sh(f"dumpsys activity services {P}"), flush=True)
-sh(f"settings put secure enabled_accessibility_services {P}/{P}.Doigt"); sh("settings put secure accessibility_enabled 1"); time.sleep(3); photo("doigt")
+photo("propose"); touche("Plus tard", 3)
 S = "http://127.0.0.1:8377/"
 with sync_playwright() as p:
     b = p.chromium.launch(channel="chrome", args=["--disable-features=WebRtcHideLocalIpsWithMdns"]); g = b.new_page(viewport={"width": 1280, "height": 860}); g.on("pageerror", lambda e: print("ERR", e)); g.add_init_script("const o=RTCPeerConnection;window.RTCPeerConnection=function(...a){return window.PC=new o(...a)}")
@@ -37,6 +37,7 @@ with sync_playwright() as p:
     g.fill("dialog input", "111999"); g.click("dialog .bt.p"); g.wait_for_timeout(1800); print("faux :", g.inner_text("dialog .mal")); g.fill("dialog input", PIN); g.click("dialog .bt.p"); g.wait_for_selector("#etat.fin", state="attached", timeout=30000); g.wait_for_timeout(2500)
     T = "[document.querySelector('video').videoWidth,document.querySelector('video').videoHeight]"; print("image", g.evaluate(T), flush=True); g.click("#poignee"); g.wait_for_timeout(1200); g.screenshot(path=V + "/b2-ecran.png"); g.click("#poignee"); photo("connecte")
     def lieu(x, y): return g.evaluate("([x,y])=>{let v=document.querySelector('video'),r=v.getBoundingClientRect(),k=Math.min(r.width/v.videoWidth,r.height/v.videoHeight);return [r.left+(r.width-v.videoWidth*k)/2+x*v.videoWidth*k,r.top+(r.height-v.videoHeight*k)/2+y*v.videoHeight*k]}", [x, y])
+    print("averti :", g.locator("#nondoigt").count()); g.screenshot(path=V + "/b2b-averti.png"); sh(f"settings put secure enabled_accessibility_services {P}/{P}.Doigt"); sh("settings put secure accessibility_enabled 1"); g.wait_for_timeout(3500); print("apres autorisation :", g.locator("#nondoigt").count(), g.inner_text("#dit"))
     L, H = map(int, re.findall(r"(\d+)x(\d+)", sh("wm size"))[-1])
     def clic(t):
         q = cherche(t, 5); print("à distance", t, q, flush=True)
