@@ -1,6 +1,7 @@
 set -eux
 G=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/contents/layout.js; { cat /usr/share/foxcyanos/barre.js; echo 'barre(new Panel);'; } > $G
 cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/foxcyanos-05.js
+cp /usr/share/foxcyanos/barre-08.js /usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates/foxcyanos-08.js; ls /usr/lib64/qt6/qml/org/kde/plasma/workspace/components; cat /usr/lib64/qt6/qml/org/kde/plasma/workspace/components/KeyboardLayoutSwitcher.qml || true; for m in kwindowsystem notification plasma/workspace/components; do test -d /usr/lib64/qt6/qml/org/kde/$m || echo "MANQUE $m"; done
 rm -f /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
 chmod 755 /usr/libexec/essai-scene /usr/libexec/essai-remote /usr/libexec/essai-mydrop /usr/bin/foxcyanos-remote; systemctl --global enable foxcyanos-remote.service; for x in webrtcbin nicesrc vp8enc pipewiresrc pulsesrc videoconvertscale; do gst-inspect-1.0 $x >/dev/null || echo "MANQUE $x"; done; command -v wl-copy pactl notify-send
 chmod 755 /usr/libexec/foxcyanos/* /usr/bin/foxcyanos-maj

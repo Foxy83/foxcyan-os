@@ -1,4 +1,4 @@
-// Centre de notifications de FoxcyanOS : cloche animée, notifications qui surgissent, et volet avec l'historique.
+// Le coin droit de la barre de FoxcyanOS : langue, heure, cloche, notifications qui surgissent, et volet avec l'historique et le calendrier.
 import QtQuick
 import QtQuick.Layouts
 import QtQuick.Controls as QQC
@@ -23,11 +23,7 @@ PlasmoidItem {
     preferredRepresentation: compactRepresentation
     activationTogglesExpanded: true
     hideOnWindowDeactivate: true
-    onExpandedChanged: () => {
-        if (!root.expanded) { histoire.lastRead = undefined; return }
-        // vues dans le centre : elles ne reviennent pas à l'écran en le fermant, et leurs boutons restent utilisables
-        for (let i = surgies.count - 1; i >= 0; --i) { const x = surgies.index(i, 0); if (surgies.data(x, NM.Notifications.TypeRole) !== NM.Notifications.JobType) surgies.setData(x, true, NM.Notifications.DismissedRole) }
-    }
+    onExpandedChanged: if (expanded) expanded = false // le volet est une fenêtre à part
 
     NM.Settings { id: reglages; onNotificationsInhibitedUntilChanged: root.regarde(); onNotificationsInhibitedByApplicationChanged: root.regarde(); onFullscreenFocusedChanged: root.regarde(); onScreensMirroredChanged: root.regarde() }
     function regarde() {
@@ -69,147 +65,63 @@ PlasmoidItem {
         urgencies: NM.Notifications.CriticalUrgency | NM.Notifications.NormalUrgency | (reglages.lowPriorityHistory ? NM.Notifications.LowUrgency : 0)
     }
     // une fenêtre à part : déclarée dans la barre, elle attendrait que celle-ci « s'ouvre » pour s'afficher
-    Component { id: surgitType; Surgit { modele: surgies; reglages: root.choix; cache: root.expanded; onLien: u => Qt.openUrlExternally(u) } }
     property var surgit: null
     function place() { if (principal && !surgit) surgit = surgitType.createObject(null); else if (!principal && surgit) { surgit.destroy(); surgit = null } }
     onPrincipalChanged: place()
-    Component.onDestruction: if (surgit) surgit.destroy()
+    Component.onDestruction: { if (surgit) surgit.destroy(); if (volet) volet.destroy() }
 
-    compactRepresentation: MouseArea {
-        id: cloche
-        hoverEnabled: true
-        acceptedButtons: Qt.LeftButton | Qt.MiddleButton
-        activeFocusOnTab: true
-        Accessible.role: Accessible.Button
-        Accessible.name: "Notifications"
-        Layout.minimumWidth: Math.round(height * 0.86)
-        Layout.preferredWidth: Math.round(height * 0.86)
-        property bool etait: false
-        onPressed: etait = root.expanded
-        onClicked: e => { if (e.button === Qt.MiddleButton) root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5)); else root.expanded = !etait }
-        Rectangle { anchors.fill: parent; anchors.margins: 4; radius: 9; color: root.expanded ? "#2600e5ff" : cloche.containsMouse ? "#1600e5ff" : "transparent"; Behavior on color { ColorAnimation { duration: 140 } } }
-        Kirigami.Icon {
-            id: dessin
-            anchors.centerIn: parent; width: Math.round(Math.min(parent.width, parent.height) * 0.54); height: width
-            source: root.silence ? "notifications-disabled-symbolic" : "notifications-symbolic"; isMask: true
-            color: root.neuves > 0 && !root.silence ? "#00e5ff" : "#eefcff"
-            transformOrigin: Item.Top
-            scale: cloche.pressed ? 0.85 : 1; Behavior on scale { NumberAnimation { duration: 130; easing.type: Easing.OutCubic } }
-        }
-        SequentialAnimation { id: sonne
-            NumberAnimation { target: dessin; property: "rotation"; to: 20; duration: 90; easing.type: Easing.OutQuad }
-            NumberAnimation { target: dessin; property: "rotation"; to: -17; duration: 150; easing.type: Easing.InOutQuad }
-            NumberAnimation { target: dessin; property: "rotation"; to: 11; duration: 140; easing.type: Easing.InOutQuad }
-            NumberAnimation { target: dessin; property: "rotation"; to: -6; duration: 130; easing.type: Easing.InOutQuad }
-            NumberAnimation { target: dessin; property: "rotation"; to: 0; duration: 140; easing.type: Easing.OutQuad }
-        }
-        Connections { target: root; property int avant: 0; function onNeuvesChanged() { if (root.neuves > avant && root.anime && !root.silence) { sonne.restart(); gonfle.restart() } avant = root.neuves } }
-        Rectangle {
-            id: pastille
-            visible: scale > 0.05
-            scale: root.neuves > 0 && !root.expanded ? 1 : 0; Behavior on scale { NumberAnimation { duration: 260; easing.type: Easing.OutBack } }
-            x: dessin.x + dessin.width * 0.55; y: dessin.y - 5
-            width: Math.max(16, nombre.implicitWidth + 8); height: 16; radius: 8; color: "#00e5ff"
-            Text { id: nombre; anchors.centerIn: parent; text: root.neuves > 99 ? "99+" : root.neuves; color: "#021014"; font.pixelSize: 10; font.bold: true }
-            Rectangle { id: onde; anchors.centerIn: parent; width: parent.width; height: 16; radius: 8; color: "transparent"; border.width: 2; border.color: "#00e5ff"; opacity: 0
-                ParallelAnimation { id: gonfle; NumberAnimation { target: onde; property: "scale"; from: 1; to: 2.4; duration: 620; easing.type: Easing.OutCubic } NumberAnimation { target: onde; property: "opacity"; from: 0.9; to: 0; duration: 620 } } }
-        }
-        Rectangle { // avancement des tâches en cours
-            visible: histoire.activeJobsCount > 0; anchors.bottom: parent.bottom; anchors.bottomMargin: 5; anchors.horizontalCenter: parent.horizontalCenter; width: parent.width * 0.6; height: 3; radius: 2; color: "#33ffffff"
-            Rectangle { height: 3; radius: 2; color: "#00e5ff"; width: parent.width * histoire.jobsPercentage / 100; Behavior on width { NumberAnimation { duration: 300 } } }
-        }
+    // ---- le volet
+    property bool ouvert: false
+    property var volet: null
+    function bascule() { if (!volet) volet = voletType.createObject(null); ouvert = !ouvert }
+    onOuvertChanged: {
+        if (!ouvert) { histoire.lastRead = undefined; return }
+        // vues dans le volet : elles ne reviennent pas à l'écran en le fermant, et leurs boutons restent utilisables
+        for (let i = surgies.count - 1; i >= 0; --i) { const x = surgies.index(i, 0); if (surgies.data(x, NM.Notifications.TypeRole) !== NM.Notifications.JobType) surgies.setData(x, true, NM.Notifications.DismissedRole) }
     }
+    Plasmoid.onActivated: bascule()
+    property real finFocus: 0
+    property real reste: 0
+    Timer { interval: 500; repeat: true; running: root.finFocus > 0; onTriggered: { root.reste = Math.max(0, (root.finFocus - Date.now()) / 1000); if (root.reste <= 0) { root.finFocus = 0; root.tait(); avis.active = false; avis.active = true } } }
+    function pause() { finFocus = 0; reste = 0; tait() }
+    Loader { id: avis; active: false; source: "Avis.qml" }
+    Component { id: voletType; Volet {
+        histoire: histoireBis.m; silence: root.silence; minute: root.minute; anime: root.anime; ouvert: root.ouvert
+        raison: { root.minute; const t = reglages.notificationsInhibitedUntil, r = t.getTime() - Date.now(); return (isNaN(r) || r < 0 ? "Demandé par une application ou le plein écran." : r > 30 * 864e5 ? "Jusqu’à ce que tu l’éteignes." : "Jusqu’à " + Qt.formatDateTime(t, r > 864e5 ? "dddd HH:mm" : "HH:mm") + ".") + " Seules les notifications importantes s’affichent à l’écran." }
+        calendrier.deplie: Plasmoid.configuration.calendrier; calendrier.minutes: Plasmoid.configuration.minutes; calendrier.reste: root.reste
+        calendrier.onPlie: Plasmoid.configuration.calendrier = !Plasmoid.configuration.calendrier
+        calendrier.onRegle: m => Plasmoid.configuration.minutes = m
+        calendrier.onCommence: { root.finFocus = Date.now() + Plasmoid.configuration.minutes * 6e4; root.reste = Plasmoid.configuration.minutes * 60; root.tait(new Date(root.finFocus)) }
+        calendrier.onArrete: root.pause()
+        Timer { interval: 1000; repeat: true; running: root.ouvert; triggeredOnStart: true; onTriggered: if (new Date().toDateString() !== parent_la.toDateString()) parent_la = new Date() }
+        property date parent_la: new Date()
+        calendrier.la: parent_la
+        onTait: oui => { root.finFocus = 0; root.reste = 0; root.tait(oui ? new Date(Date.now() + 366 * 864e5) : undefined) }
+        onVersReglages: { root.ouvert = false; KCMUtils.KCMLauncher.openSystemSettings("kcm_notifications") }
+        onLien: u => Qt.openUrlExternally(u)
+        onFerme: root.ouvert = false
+        onEfface: { for (let i = histoire_.count - 1; i >= 0; --i) { const x = histoire_.index(i, 0); if (histoire_.data(x, NM.Notifications.ClosableRole)) histoire_.close(x) } histoire_.clear(NM.Notifications.ClearExpired) }
+        readonly property var histoire_: histoireBis.m
+    } }
+    QtObject { id: histoireBis; readonly property var m: histoire } // même nom que la propriété du volet : on passe par ici
+    Component { id: surgitType; Surgit { modele: surgies; reglages: root.choix; cache: root.ouvert; onLien: u => Qt.openUrlExternally(u) } }
 
-    fullRepresentation: Item {
-        id: volet
-        Layout.preferredWidth: 420; Layout.minimumWidth: 380; Layout.maximumWidth: 480
-        Layout.preferredHeight: 640; Layout.minimumHeight: 420; Layout.maximumHeight: 820
-        Connections { target: root; function onExpandedChanged() { if (root.expanded) { liste.positionViewAtBeginning(); entree.restart() } } }
-        Component.onCompleted: entree.start()
-        ParallelAnimation { id: entree
-            NumberAnimation { target: dedans; property: "opacity"; from: 0; to: 1; duration: 200 }
-            NumberAnimation { target: glisse; property: "y"; from: root.anime ? 46 : 0; to: 0; duration: 320; easing.type: Easing.OutCubic }
-        }
-        ColumnLayout {
-            id: dedans
-            anchors.fill: parent; anchors.margins: 10; spacing: 10
-            transform: Translate { id: glisse }
-            RowLayout {
-                Layout.fillWidth: true
-                Text { Layout.fillWidth: true; text: "Notifications"; color: "#eefcff"; font.family: Kirigami.Theme.defaultFont.family; font.pointSize: Kirigami.Theme.defaultFont.pointSize * 1.4; font.weight: Font.DemiBold }
-                Bouton { image: "configure-symbolic"; bulle: "Réglages des notifications"; onClicked: { root.expanded = false; KCMUtils.KCMLauncher.openSystemSettings("kcm_notifications") } }
-                Bouton { text: "Tout effacer"; visible: liste.count > 0; onClicked: vide.start() }
-            }
-            Rectangle {
-                Layout.fillWidth: true; implicitHeight: tait.implicitHeight + 24; radius: 13; border.width: 1; border.color: root.silence ? "#8800e5ff" : "#3300e5ff"
-                gradient: Gradient { orientation: Gradient.Horizontal; GradientStop { position: 0; color: root.silence ? "#5500788a" : "#66103542" } GradientStop { position: 1; color: "#66061419" } }
-                Behavior on implicitHeight { NumberAnimation { duration: 220; easing.type: Easing.OutCubic } }
-                clip: true
-                ColumnLayout {
-                    id: tait
-                    x: 14; y: 12; width: parent.width - 28; spacing: 9
-                    RowLayout { Layout.fillWidth: true; spacing: 10
-                        Kirigami.Icon { implicitWidth: 20; implicitHeight: 20; source: "notifications-disabled-symbolic"; isMask: true; color: root.silence ? "#00e5ff" : "#96b6bf" }
-                        ColumnLayout { Layout.fillWidth: true; spacing: 0
-                            Text { Layout.fillWidth: true; text: "Ne pas déranger"; color: "#eefcff"; font: Kirigami.Theme.defaultFont }
-                            Text { Layout.fillWidth: true; elide: Text.ElideRight; visible: root.silence; color: "#96b6bf"; font: Kirigami.Theme.smallFont; text: { root.minute; const t = reglages.notificationsInhibitedUntil; const r = t.getTime() - Date.now(); return isNaN(r) || r < 0 ? "Demandé par une application ou le plein écran" : r > 30 * 864e5 ? "Jusqu’à ce que tu l’éteignes" : "Jusqu’à " + Qt.formatDateTime(t, r > 864e5 ? "dddd HH:mm" : "HH:mm") } }
-                        }
-                        Rectangle { // interrupteur
-                            implicitWidth: 44; implicitHeight: 24; radius: 12; color: root.silence ? "#00e5ff" : "#1d3f4a"; activeFocusOnTab: true; Accessible.role: Accessible.CheckBox; Accessible.name: "Ne pas déranger"; Accessible.checked: root.silence
-                            Behavior on color { ColorAnimation { duration: 160 } }
-                            Rectangle { width: 18; height: 18; radius: 9; y: 3; x: root.silence ? 23 : 3; color: root.silence ? "#021014" : "#c3dde3"; Behavior on x { NumberAnimation { duration: 220; easing.type: Easing.OutBack } } }
-                            function change() { root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5)) }
-                            TapHandler { onTapped: parent.change() }
-                            Keys.onSpacePressed: change()
-                        }
-                    }
-                    Flow { Layout.fillWidth: true; spacing: 7
-                        Bouton { plein: true; text: "1 heure"; onClicked: root.tait(new Date(Date.now() + 36e5)) }
-                        Bouton { plein: true; text: "4 heures"; onClicked: root.tait(new Date(Date.now() + 4 * 36e5)) }
-                        Bouton { plein: true; text: "Jusqu’à demain 8 h"; onClicked: { const d = new Date(); d.setDate(d.getDate() + 1); d.setHours(8, 0, 0, 0); root.tait(d) } }
-                    }
-                }
-            }
-            ListView {
-                id: liste
-                Layout.fillWidth: true; Layout.fillHeight: true
-                clip: true; spacing: 9; model: histoire; cacheBuffer: 1200
-                boundsBehavior: Flickable.DragAndOvershootBounds
-                QQC.ScrollBar.vertical: QQC.ScrollBar { policy: liste.contentHeight > liste.height ? QQC.ScrollBar.AsNeeded : QQC.ScrollBar.AlwaysOff }
-                populate: Transition { id: arrive; enabled: root.anime; SequentialAnimation { PropertyAction { property: "opacity"; value: 0 } PauseAnimation { duration: Math.min(8, arrive.ViewTransition.index) * 35 } ParallelAnimation { NumberAnimation { property: "opacity"; to: 1; duration: 200 } NumberAnimation { property: "x"; from: 60; to: 0; duration: 300; easing.type: Easing.OutCubic } } } }
-                add: Transition { enabled: root.anime; NumberAnimation { property: "opacity"; from: 0; to: 1; duration: 220 } NumberAnimation { property: "scale"; from: 0.9; to: 1; duration: 280; easing.type: Easing.OutBack } }
-                remove: Transition { enabled: root.anime; NumberAnimation { property: "opacity"; to: 0; duration: 180 } NumberAnimation { property: "x"; to: 420; duration: 240; easing.type: Easing.InCubic } }
-                displaced: Transition { enabled: root.anime; NumberAnimation { property: "y"; duration: 280; easing.type: Easing.OutCubic } NumberAnimation { properties: "opacity,scale"; to: 1; duration: 120 } NumberAnimation { property: "x"; to: 0; duration: 160 } }
-                delegate: Carte {
-                    required property int index
-                    required property var model
-                    width: ListView.view.width
-                    m: model
-                    age: root.minute
-                    readonly property real part: vide.running ? Math.max(0, Math.min(1, vide.v * 1.6 - Math.min(8, index) * 0.075)) : 0
-                    transform: Translate { x: part * 460 }
-                    function fin() { return model.resident ? NM.Notifications.None : NM.Notifications.Close }
-                    onFerme: histoire.close(histoire.index(index, 0))
-                    onOuvre: { histoire.invokeDefaultAction(histoire.index(index, 0), fin()); root.expanded = false }
-                    onAgit: nom => histoire.invokeAction(histoire.index(index, 0), nom, fin())
-                    onRepondu: t => histoire.reply(histoire.index(index, 0), t, fin())
-                    onPause: histoire.suspendJob(histoire.index(index, 0))
-                    onReprend: histoire.resumeJob(histoire.index(index, 0))
-                    onArrete: histoire.killJob(histoire.index(index, 0))
-                    onLien: u => { Qt.openUrlExternally(u); root.expanded = false }
-                }
-                ColumnLayout {
-                    anchors.centerIn: parent; spacing: 10; opacity: liste.count === 0 ? 1 : 0; visible: opacity > 0
-                    Behavior on opacity { NumberAnimation { duration: 260 } }
-                    Kirigami.Icon { Layout.alignment: Qt.AlignHCenter; implicitWidth: 56; implicitHeight: 56; source: "notifications-symbolic"; isMask: true; color: "#2f6f7d" }
-                    Text { Layout.alignment: Qt.AlignHCenter; text: "Rien de nouveau"; color: "#96b6bf"; font: Kirigami.Theme.defaultFont }
-                }
-            }
-        }
-        // tout effacer : les cartes partent l'une après l'autre
-        SequentialAnimation { id: vide; property real v: 0
-            NumberAnimation { target: vide; property: "v"; from: 0; to: 1; duration: root.anime ? 430 : 1; easing.type: Easing.InCubic }
-            ScriptAction { script: { for (let i = histoire.count - 1; i >= 0; --i) { const x = histoire.index(i, 0); if (histoire.data(x, NM.Notifications.ClosableRole)) histoire.close(x) } histoire.clear(NM.Notifications.ClearExpired) } }
-        }
+    // ---- la flèche des icônes cachées passe à gauche, comme sur les barres qu'on connaît
+    function fleche() {
+        let p = root; while (p && p.parent) p = p.parent
+        const file = [p]; let n = 0
+        while (file.length && n++ < 6000) { const x = file.shift(); if (!x) continue; if (String(x).startsWith("ExpanderArrow")) { if (x.parent && x.parent.LayoutMirroring) { x.parent.LayoutMirroring.enabled = true; return true } } for (const c of x.children || []) file.push(c) }
+        return false
     }
+    Timer { property int n: 0; interval: 1500; running: true; repeat: true; onTriggered: if (root.fleche() || ++n > 12) running = false }
+
+    compactRepresentation: Coin {
+        Layout.minimumWidth: implicitWidth; Layout.preferredWidth: implicitWidth; Layout.maximumWidth: implicitWidth
+        neuves: root.neuves; silence: root.silence; ouvert: root.ouvert; anime: root.anime
+        travaux: histoire.activeJobsCount > 0 ? histoire.jobsPercentage / 100 : -1
+        onBascule: root.bascule()
+        onTait: root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5))
+        onClavier: KCMUtils.KCMLauncher.openSystemSettings("kcm_keyboard")
+    }
+    fullRepresentation: Item {}
 }

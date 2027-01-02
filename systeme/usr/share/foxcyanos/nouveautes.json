@@ -1,5 +1,8 @@
 [
-  { "version": "0.8", "titre": "Tes fichiers, où que tu sois", "points": [
+  { "version": "0.8", "titre": "MyDrop, et une nouvelle barre", "points": [
+    "Nouvelle barre, plus sobre : langue, heure et cloche à droite, icônes cachées derrière la flèche",
+    "Un clic sur l’heure ouvre les notifications rangées par appli, le calendrier et un minuteur de concentration (ou Windows + N)",
+    "Corrigé : la première notification ne s’affichait pas toujours",
     "MyDrop : glisse un fichier avec Ctrl, une roue s’ouvre sous la souris pour le convertir, l’alléger, le renommer ou le compresser",
     "Ça marche partout : MyFiles, MySurf, MyServ, et même une image prise sur une page web",
     "Le fichier obtenu attend dans une petite carte : glisse-le directement dans ta discussion",

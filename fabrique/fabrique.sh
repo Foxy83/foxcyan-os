@@ -96,10 +96,10 @@ gabarit=/usr/share/plasma/layout-templates/org.kde.plasma.desktop.defaultPanel/c
 { cat /usr/share/foxcyanos/barre.js; echo 'barre(new Panel);'; } > "$gabarit"
 maj=/usr/share/plasma/shells/org.kde.plasma.desktop/contents/updates; rm -f "$maj/bazzite-pins.js"
 cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-maj.js > "$maj/foxcyanos-04.js"
-cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcyanos-05.js"; ls "$maj"
+cat /usr/share/foxcyanos/barre.js /usr/share/foxcyanos/barre-05.js > "$maj/foxcyanos-05.js"; cp /usr/share/foxcyanos/barre-08.js "$maj/foxcyanos-08.js"; ls "$maj"
 # le centre de notifications de FoxcyanOS prend la place de celui d'origine : deux à la fois afficheraient tout en double
 rm /usr/lib64/qt6/plugins/plasma/applets/org.kde.plasma.notifications.so
-for m in taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
+ls /usr/lib64/qt6/qml/org/kde/plasma/workspace/components | sed "s/^/FOXCYAN composant : /"; for m in kwindowsystem notification plasma/workspace/components taskmanager notificationmanager pipewire layershell plasma/private/kicker; do test -d "/usr/lib64/qt6/qml/org/kde/$m"; done
 for f in fr.foxcyan.barre fr.foxcyan.notifs fr.foxcyan.maj; do test -f "/usr/share/plasma/plasmoids/$f/contents/ui/main.qml"; done
 
 # ---- ce qui parlerait d'autre chose au premier démarrage ----
