@@ -21,9 +21,7 @@ PlasmoidItem {
     toolTipMainText: silence ? "Ne pas déranger" : "Notifications"
     toolTipSubText: neuves > 0 ? neuves + (neuves > 1 ? " nouvelles" : " nouvelle") : "Rien de nouveau"
     preferredRepresentation: compactRepresentation
-    activationTogglesExpanded: true
-    hideOnWindowDeactivate: true
-    onExpandedChanged: if (expanded) expanded = false // le volet est une fenêtre à part
+    activationTogglesExpanded: false // le volet est une fenêtre à part
 
     NM.Settings { id: reglages; onNotificationsInhibitedUntilChanged: root.regarde(); onNotificationsInhibitedByApplicationChanged: root.regarde(); onFullscreenFocusedChanged: root.regarde(); onScreensMirroredChanged: root.regarde() }
     function regarde() {
@@ -123,5 +121,4 @@ PlasmoidItem {
         onTait: root.tait(root.silence ? undefined : new Date(Date.now() + 366 * 864e5))
         onClavier: KCMUtils.KCMLauncher.openSystemSettings("kcm_keyboard")
     }
-    fullRepresentation: Item {}
 }

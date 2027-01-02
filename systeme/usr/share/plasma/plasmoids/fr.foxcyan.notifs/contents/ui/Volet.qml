@@ -87,10 +87,10 @@ Window {
                 id: defile
                 anchors.top: tete.bottom; anchors.topMargin: 6; anchors.bottom: parent.bottom; anchors.bottomMargin: 6; x: 5; width: parent.width - 10
                 clip: true; contentHeight: pile.implicitHeight; boundsBehavior: Flickable.StopAtBounds
-                QQC.ScrollBar.vertical: QQC.ScrollBar { policy: defile.contentHeight > defile.height + 1 ? QQC.ScrollBar.AsNeeded : QQC.ScrollBar.AlwaysOff }
+                QQC.ScrollBar.vertical: QQC.ScrollBar { policy: defile.contentHeight > defile.height + 1 ? QQC.ScrollBar.AsNeeded : QQC.ScrollBar.AlwaysOff; padding: 0; width: 4; background: null; contentItem: Rectangle { implicitWidth: 4; radius: 2; color: "#00e5ff"; opacity: defile.moving || parent.hovered || parent.pressed ? .8 : .3; Behavior on opacity { NumberAnimation { duration: 200 } } } }
                 Column {
                     id: pile
-                    width: parent.width; spacing: 4
+                    width: parent.width - (defile.contentHeight > defile.height + 1 ? 7 : 0); spacing: 4
                     Repeater {
                         model: f.groupes.length
                         delegate: Column {
@@ -103,7 +103,7 @@ Window {
                             width: pile.width; spacing: 4; bottomPadding: 4
                             Item { width: parent.width; height: 32
                                 HoverHandler { id: surTete }
-                                Kirigami.Icon { id: ico; x: 11; width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter; source: g.un.applicationIconName || "preferences-desktop-notification" }
+                                Kirigami.Icon { id: ico; x: 11; width: 16; height: 16; anchors.verticalCenter: parent.verticalCenter; readonly property bool sans: !g.un.applicationIconName || g.un.applicationIconName === "preferences-desktop-notification"; source: sans ? "notifications-symbolic" : g.un.applicationIconName; isMask: sans; color: "#00e5ff" }
                                 Text { anchors.left: ico.right; anchors.leftMargin: 8; anchors.right: parent.right; anchors.rightMargin: 40; anchors.verticalCenter: parent.verticalCenter; elide: Text.ElideRight; textFormat: Text.PlainText; text: (g.un.applicationName || "Système") + (g.un.originName ? " · " + g.un.originName : ""); color: "#eefcff"; font.family: Kirigami.Theme.defaultFont.family; font.pixelSize: 12 }
                                 Bouton { anchors.right: parent.right; anchors.rightMargin: 8; anchors.verticalCenter: parent.verticalCenter; visible: surTete.hovered; implicitWidth: 26; implicitHeight: 24; image: "window-close-symbolic"; bulle: "Effacer celles de cette appli"; onClicked: { for (const o of g.l.slice().sort((a, b) => b.index - a.index)) if (o.model.closable !== false) f.histoire.close(f.ix(o)) } }
                             }

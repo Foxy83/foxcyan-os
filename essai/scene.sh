@@ -18,14 +18,14 @@ D() {
 E=/dev/ttyS0; chmod 666 $E; J=/var/home/foxy/Images/essai; U mkdir -p $J; U bash -c "cd $J; M=\$(command -v magick || command -v convert); \$M -size 900x600 gradient:cyan-navy 'photo été.jpg'; \$M -size 900x600 gradient:cyan-navy -fill white -pointsize 60 -annotate +60+300 'Foxcyan lit cette phrase' texte.png; printf '# Salut\n' > note.md; printf '<title>Page</title><body style=margin:0;background:#123><img alt=\"Mon renard\" style=width:100%%;height:80vh src=texte.png>' > page.html"
 systemctl status foxcyanos-geste.service --no-pager -n 8 > $E 2>&1; U systemctl --user status foxcyanos-mydrop.service --no-pager -n 8 > $E 2>&1; ls -la /run/foxcyanos-geste > $E 2>&1
 F sh -c "/usr/libexec/essai-mydrop $J > $E 2>&1"; sleep 5; P 30-depart
-F notify-send -a "Capture d'écran" -i camera-photo "Capture copiée dans le presse-papiers" "Enregistrée automatiquement dans le dossier Captures d'écran de ton dossier Images"; sleep 1; P 20-premiere
+F notify-send -a "Capture d'écran" -i camera-photo "Capture copiée dans le presse-papiers" "Enregistrée automatiquement dans le dossier Captures d'écran de ton dossier Images"; sleep 2; P 20-premiere
 for i in $(seq 12); do F notify-send -a MyIA -i mysurf "MyIA" "Ta réponse $i est prête"; done; F notify-send -a MyMail -i mail-unread -A "a=Ouvrir" "Nouveau message" "Ta réservation est confirmée pour samedi."; sleep 7; P 21-barre
 G c,1540,876 2; P 22-volet; G k,esc 1; P 23-ferme; G k,meta_l+n 2; P 24-raccourci; G c,1478,838 2; P 25-concentration; G c,1478,838 1; G c,300,300 1; P 26-dehors
 CO() { F sh -c "echo COLLE \$(wl-paste 2>&1 | head -c 300) > $E"; sleep 1; }
 G a,250,200; G b,250,200,335,245; P 31-roue; G k,tab; P 32-face2; G k,tab; G b,335,245,451,183; P 33-vise; G r,0 3; P 34-carte; G p,60,775; G b,60,775,1200,200; P 36-sort; G r,0 1; U ls -la /var/home/foxy/Téléchargements $J > $E 2>&1
 G a,250,200; G b,250,200,800,500; G b,800,500,1350,200; G r,0 2; P 35-dehors
 G k,meta_l+shift+c 3; G c,250,200 1; P 41-couleur; sleep 1; P 42-couleur; CO
-F mysurf http://127.0.0.1:8398/page.html; (cd $J && U python3 -m http.server 8398 --bind 127.0.0.1 > /dev/null 2>&1 &); sleep 14; G k,tab; G k,tab; G k,ret 6; P 43-page
+F mysurf http://127.0.0.1:8398/page.html; (cd $J && U python3 -m http.server 8398 --bind 127.0.0.1 > /dev/null 2>&1 &); sleep 14; find /var/home/foxy -name prefs.js > $E; pkill mysurf; sleep 3; find /var/home/foxy -name prefs.js -printf '%h\n' | while read -r d; do U sh -c 'echo "user_pref(\"mysurf.bienvenue\", false);" >> "$1/user.js"' - "$d"; done; F mysurf http://127.0.0.1:8398/page.html; sleep 12; P 43-page
 G a,800,420; G b,800,420,890,470; P 44-web; G b,890,470,1000,405; P 45-web-vise; G r,0 4; P 46-web-carte
 G k,meta_l+shift+t 4; G p,420,250; G b,420,250,1200,620; G r,0 1; G k,ret 3; P 49-texte; CO
 F mysurf --appli fichiers $J; sleep 10; P 50-fichiers; G a,1038,260; G b,1038,260,1110,300; P 51-fichiers-roue; G b,1110,300,1220,240; G r,0 3; P 52-fichiers-carte

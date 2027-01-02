@@ -23,8 +23,12 @@ Window {
     readonly property real voulue: liste.contentHeight + 28
     onVoulueChanged: if (voulue > hauteur) { rentre.stop(); hauteur = voulue } else rentre.restart()
     Timer { id: rentre; interval: 420; onTriggered: f.hauteur = Math.max(70, f.voulue) } // jamais à zéro : une liste sans hauteur ne crée pas ses cartes, et la première notification ne se voyait pas
-    // le compte du modèle : celui de la liste n'est à jour qu'une fois la fenêtre affichée
-    visible: !cache && ((modele ? modele.count : 0) > 0 || rentre.running)
+    // on compte nous-mêmes, une fois le modèle rangé : son « count » prévient trop tôt, et la première notification restait cachée jusqu'à la suivante
+    property int nb: 0
+    function compte() { nb = modele ? modele.rowCount() : 0 }
+    onModeleChanged: compte()
+    Connections { target: f.modele; function onRowsInserted() { Qt.callLater(f.compte) } function onRowsRemoved() { Qt.callLater(f.compte) } function onModelReset() { Qt.callLater(f.compte) } function onCountChanged() { Qt.callLater(f.compte) } }
+    visible: !cache && (nb > 0 || rentre.running)
     LayerShell.Window.scope: "notification"
     LayerShell.Window.layer: LayerShell.Window.LayerOverlay
     LayerShell.Window.anchors: LayerShell.Window.AnchorBottom | LayerShell.Window.AnchorRight

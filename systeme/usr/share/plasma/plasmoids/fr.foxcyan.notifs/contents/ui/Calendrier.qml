@@ -69,9 +69,9 @@ Item {
         Rectangle { width: parent.width; height: 1; color: "#1400e5ff" }
         RowLayout {
             anchors.fill: parent; anchors.leftMargin: 16; anchors.rightMargin: 14; spacing: 7
-            Bouton { visible: cal.reste <= 0; implicitWidth: 26; implicitHeight: 26; plein: true; image: "list-remove-symbolic"; bulle: "Moins"; enabled: cal.minutes > 5; opacity: enabled ? 1 : .4; onClicked: cal.regle(Math.max(5, cal.minutes - (cal.minutes > 60 ? 15 : 5))) }
+            Bouton { visible: cal.reste <= 0; implicitWidth: 26; implicitHeight: 26; plein: true; text: "−"; bulle: "Moins"; enabled: cal.minutes > 5; opacity: enabled ? 1 : .4; onClicked: cal.regle(Math.max(5, cal.minutes - (cal.minutes > 60 ? 15 : 5))) }
             T { visible: cal.reste <= 0; textFormat: Text.StyledText; text: "<b>" + cal.minutes + "</b> minutes"; font.pixelSize: 14 }
-            Bouton { visible: cal.reste <= 0; implicitWidth: 26; implicitHeight: 26; plein: true; image: "list-add-symbolic"; bulle: "Plus"; enabled: cal.minutes < 240; onClicked: cal.regle(Math.min(240, cal.minutes + (cal.minutes >= 60 ? 15 : 5))) }
+            Bouton { visible: cal.reste <= 0; implicitWidth: 26; implicitHeight: 26; plein: true; text: "+"; bulle: "Plus"; enabled: cal.minutes < 240; onClicked: cal.regle(Math.min(240, cal.minutes + (cal.minutes >= 60 ? 15 : 5))) }
             T { visible: cal.reste > 0; text: Math.floor(cal.reste / 60) + ":" + String(Math.floor(cal.reste % 60)).padStart(2, "0"); color: "#00e5ff"; font.pixelSize: 18; font.weight: Font.Bold }
             T { visible: cal.reste > 0; text: "de concentration"; color: "#a9c6cd" }
             Item { Layout.fillWidth: true }
