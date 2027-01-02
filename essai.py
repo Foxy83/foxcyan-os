@@ -18,7 +18,7 @@ def touche(t, essais=12):
     p = cherche(t, essais); print("touche", t, p, flush=True)
     if p: sh(f"input tap {p[0]} {p[1]}"); time.sleep(1.2)
     return p
-sh(f"monkey -p {P} -c android.intent.category.LAUNCHER 1"); time.sleep(8); photo("site")
+adb("reverse", "tcp:8377", "tcp:8377"); sh(f"monkey -p {P} -c android.intent.category.LAUNCHER 1"); time.sleep(8); photo("site")
 touche("Ce téléphone"); time.sleep(2); photo("tel"); touche("Relier ce téléphone"); time.sleep(3); photo("code"); touche("Relier avec mon compte"); time.sleep(4); photo("lier"); touche("Relier"); time.sleep(8); photo("relie")
 touche("Autoriser l’accès à distance"); time.sleep(2); sh("input text 123456"); sh("input keyevent 61"); sh("input text 123456"); sh("input keyevent 66"); time.sleep(2); photo("pin-facile")
 sh("input keyevent 111"); time.sleep(1)
@@ -50,6 +50,6 @@ with sync_playwright() as p:
     st = "async()=>{let r;(await PC.getStats()).forEach(x=>{if(x.type==='inbound-rtp')r=[x.framesDecoded,x.packetsLost]});return r}"; d = g.evaluate(st); g.wait_for_timeout(4000); e = g.evaluate(st); print("repos img/s", (e[0] - d[0]) / 4, "perdus", e[1])
     photo("couper"); d = int(re.findall(r"\d+", sh("wm density"))[-1]) / 160; sh(f"input tap {int(L - 30 * d)} 860"); g.wait_for_timeout(2500); print("coupé :", g.inner_text("#etat b"), "|", g.inner_text("#etat small")); g.reload(); g.wait_for_selector(".pc.pret", timeout=20000); g.click(".pc.pret .bt.p"); g.wait_for_selector("dialog[open] input[type=password]", timeout=40000); g.fill("dialog input", PIN); g.click("dialog .bt.p"); g.wait_for_selector("#etat.fin", state="attached", timeout=30000); g.wait_for_timeout(1500); print("deuxième fois", g.evaluate(T)); g.click("#poignee"); g.click("#volet .fin"); g.wait_for_timeout(1500)
     # l'appli ouvre un écran elle-même : ici, celui du téléphone dans le téléphone
-    sh(f"am start -n {P}/.MainActivity"); time.sleep(2); touche("Mes appareils"); time.sleep(5); touche("Ouvrir l’écran"); cherche("Code PIN|Code PIN .*", 8); photo("vue-pin"); sh(f"input text {PIN}"); sh("input keyevent 66"); time.sleep(9); photo("vue"); touche("Panneau|Ouvrir le panneau|Panneau .*", 3); photo("vue-panneau"); touche("Quitter cet écran", 3); time.sleep(3); photo("vue-fin")
+    sh(f"am start -n {P}/.MainActivity"); time.sleep(2); touche("Mes appareils"); time.sleep(5); touche("Ouvrir l’écran"); cherche("Code PIN|Code PIN .*", 8); photo("vue-pin"); sh(f"input text {PIN}"); sh("input keyevent 66"); time.sleep(9); photo("vue"); touche("Ouvrir le panneau", 3); photo("vue-panneau"); touche("Quitter cet écran", 3); time.sleep(3); photo("vue-fin")
     sh(f"am start -n {P}/.MainActivity --ez tel true"); time.sleep(2); photo("apres"); touche("Autoriser l’accès à distance"); g.wait_for_timeout(7000); print("grisé :", g.locator(".pc.ferme").count()); b.close()
 touche("Mes appareils"); time.sleep(3); photo("appareils")

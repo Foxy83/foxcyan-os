@@ -21,13 +21,13 @@
     if (!L.length) { pcs.replaceChildren(h('div', { class: 'vide' }, h('h2', { text: 'Aucun appareil pour l’instant' }), h('p', { text: 'Un PC FoxcyanOS installé avec ton Foxcyan ID apparaît ici tout seul. Pour Windows, Android et les autres Linux, installe MyRemote dessus.' }), h('button', { type: 'button', class: 'bt p', onclick: function () { ajoute(); }, text: 'Relier un appareil' }))); return; }
     var mq = L.filter(function (p) { return p.masque; });
     pcs.replaceChildren.apply(pcs, L.filter(function (p) { return voir || !p.masque; }).map(function (p, i) {
-      var fos = p.sys === 'foxcyanos', t = p.etat === 'pret' ? 'Prêt' : p.etat === 'eteint' ? 'Éteint ou hors ligne, vu ' + duree(p.vu) : p.raison === 'mdp' ? 'Ton mot de passe a changé, relie ce PC à nouveau' : 'MyRemote est installé, mais pas activé' + (p.pose ? '. FoxcyanOS installé le ' + new Date(p.pose * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '');
+      var fos = p.sys === 'foxcyanos', t = p.etat === 'pret' ? 'Prêt' : p.etat === 'eteint' ? 'Éteint ou hors ligne, vu ' + duree(p.vu) : p.raison === 'mdp' ? nomme('Ton mot de passe a changé, relie ce PC à nouveau', p) : 'MyRemote est installé, mais pas activé' + (p.pose ? '. FoxcyanOS installé le ' + new Date(p.pose * 1000).toLocaleDateString('fr-FR', { day: 'numeric', month: 'long' }) : '');
       return h('article', { class: 'pc ' + p.etat + (p.sys === 'android' ? ' tel' : '') + (p.masque ? ' masque' : ''), style: 'animation-delay:' + i * 50 + 'ms' }, h('div', { class: 'vue' }, sys(p.sys)), h('h2', { text: p.nom }), h('p', null, h('i'), t + (p.etat === 'pret' ? ', ' + (SYS[p.sys] + ' ' + p.version).trim() : '') + '.'),
         h('div', { class: 'ac' }, p.etat === 'ferme' ? h('button', { type: 'button', class: 'bt', onclick: function () { comment(p); }, text: 'Comment l’activer' }) : h('button', { type: 'button', class: 'bt p', disabled: p.etat !== 'pret', onclick: function () { ouvre(p); }, text: 'Ouvrir l’écran' }), p.masque ? h('button', { type: 'button', class: 'bt', 'aria-label': 'Réafficher ' + p.nom, onclick: function () { change('montre', p); }, text: 'Réafficher' }) : h('button', { type: 'button', class: 'bt', 'aria-label': (fos ? 'Masquer ' : 'Retirer ') + p.nom, onclick: function () { retire(p); }, text: fos ? 'Masquer' : 'Retirer' })));
     }));
     if (mq.length) pcs.append(h('p', { class: 'caches' }, mq.length + (mq.length > 1 ? ' appareils masqués' : ' appareil masqué'), h('button', { type: 'button', class: 'bt', onclick: function () { voir = !voir; dessine(); }, text: voir ? 'Cacher' : 'Afficher' })));
   }
-  var MOTIF = { sansreponse: 'Le PC n’a pas répondu', pin: 'Code PIN refusé', bloque: 'Trop de codes faux', remplace: 'Reprise ailleurs', panne: 'Coupure', pc: 'Coupée depuis le PC' };
+  var MOTIF = { sansreponse: 'Pas de réponse', pin: 'Code PIN refusé', bloque: 'Trop de codes faux', remplace: 'Reprise ailleurs', panne: 'Coupure', pc: 'Coupée sur place' };
   function passe(l) {
     $('#passe').hidden = !l.length;
     $('#passe ul').replaceChildren.apply($('#passe ul'), l.map(function (x) { var d = new Date(x.cree.replace(' ', 'T') + 'Z'), m = x.ouvert && x.fin ? Math.max(1, Math.round((Date.parse(x.fin.replace(' ', 'T') + 'Z') - Date.parse(x.ouvert.replace(' ', 'T') + 'Z')) / 60000)) + ' min' : ''; return h('li', null, h('b', { text: x.nom }), h('span', { text: 'depuis ' + x.depuis + (x.etat !== 'fini' ? ', en cours' : m && !MOTIF[x.motif] ? ', ' + m : MOTIF[x.motif] ? '. ' + MOTIF[x.motif] : '') }), h('span', { text: d.toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) })); }));
@@ -41,9 +41,9 @@
     boite(h('h2', { text: 'Activer ' + p.nom }), h('p', { text: 'Seul le PC peut donner l’autorisation. Sur ce PC :' }), h('ol', null, h('li', { text: 'Ouvre MyRemote depuis le menu Démarrer.' }), h('li', { text: 'Coche « Autoriser l’accès à distance ».' }), h('li', { text: 'Choisis un code PIN. Il te sera demandé ici.' })), h('div', { class: 'ac' }, ferme('Compris'))); }
   function retire(p) {
     if (p.sys === 'foxcyanos') return boite(h('h2', { text: 'Masquer ' + p.nom + ' ?' }), h('p', { text: 'L’accès à distance s’arrête tout de suite. Le PC reste rangé en bas de cette page, et revient si tu réactives MyRemote dessus.' }), h('div', { class: 'ac' }, ferme('Annuler'), h('button', { type: 'button', class: 'bt p', onclick: function () { fen.close(); change('masque', p); }, text: 'Masquer' })));
-    boite(h('h2', { text: 'Retirer ' + p.nom + ' ?' }), h('p', { text: 'L’accès à distance s’arrête tout de suite. Rien n’est effacé sur le PC.' }), h('div', { class: 'ac' }, ferme('Annuler'), h('button', { type: 'button', class: 'bt p', onclick: function () { fen.close(); api('retire', { pc: p.pc }).then(function () { dernier = ''; liste(); }, function (e) { dit(e.message); }); }, text: 'Retirer' }))); }
+    boite(h('h2', { text: 'Retirer ' + p.nom + ' ?' }), h('p', { text: nomme('L’accès à distance s’arrête tout de suite. Rien n’est effacé sur le PC.', p) }), h('div', { class: 'ac' }, ferme('Annuler'), h('button', { type: 'button', class: 'bt p', onclick: function () { fen.close(); api('retire', { pc: p.pc }).then(function () { dernier = ''; liste(); }, function (e) { dit(e.message); }); }, text: 'Retirer' }))); }
   function ajoute(code) {
-    var i = h('input', { class: 'code', 'aria-label': 'Code du PC', maxlength: 9, autocomplete: 'off', spellcheck: 'false', placeholder: 'ABCD EFGH' }), m = h('p', { class: 'mal', role: 'alert' }), ok = h('button', { class: 'bt p', text: 'Relier' });
+    var i = h('input', { class: 'code', 'aria-label': 'Code de l’appareil', maxlength: 9, autocomplete: 'off', spellcheck: 'false', placeholder: 'ABCD EFGH' }), m = h('p', { class: 'mal', role: 'alert' }), ok = h('button', { class: 'bt p', text: 'Relier' });
     i.addEventListener('input', function () { var v = i.value.toUpperCase().replace(/[^A-Z0-9]/g, '').slice(0, 8); i.value = v.length > 4 ? v.slice(0, 4) + ' ' + v.slice(4) : v; });
     boite(h('h2', { text: 'Relier un appareil' }), h('p', { text: 'Ouvre MyRemote sur le PC ou le téléphone, puis recopie le code affiché.' }), h('form', { onsubmit: function (e) { e.preventDefault(); ok.disabled = true; m.textContent = ''; api('lie', { code: i.value }).then(function (j) { fen.close(); dit(j.nom + ' est relié à ton compte.'); dernier = ''; liste(); }, function (x) { m.textContent = x.message; ok.disabled = false; i.select(); }); } }, i, m, h('div', { class: 'ac' }, ferme('Annuler'), ok))); if (typeof code === 'string') { i.value = code; i.dispatchEvent(new Event('input')); ok.focus(); fen.children[1].textContent = 'Ce code vient-il bien de ton appareil ? Relie-le à ton compte.'; } else {
       var d = []; try { d = JSON.parse(B.dataset.applis || '[]'); } catch (e) {}
@@ -61,7 +61,8 @@
   async function signe(k, t) { return hex(await crypto.subtle.sign('HMAC', k, enc.encode(t))); }
 
   /* ---------------------------------------------------------------- connexion */
-  function dis(t, d, mal) { etat.classList.remove('fin'); etat.classList.toggle('mal', !!mal); etat.children[1].textContent = t; etat.children[2].textContent = d || ''; etat.children[3].textContent = mal ? 'Retour à mes appareils' : 'Annuler'; }
+  function nomme(t, p) { return p && p.sys === 'android' ? t.replace(/\bPC\b/g, 'téléphone') : t; }
+  function dis(t, d, mal) { d = nomme(d || '', S && S.p); if (t.slice(0, 3) === 'Le ') t = nomme(t, S && S.p); etat.classList.remove('fin'); etat.classList.toggle('mal', !!mal); etat.children[1].textContent = t; etat.children[2].textContent = d || ''; etat.children[3].textContent = mal ? 'Retour à mes appareils' : 'Annuler'; }
   function attend(ms) { return new Promise(function (ok) { setTimeout(ok, ms); }); }
   async function ouvre(p) {
     var s = S = { p: p, bas: {}, q: 'auto', fini: false }; B.classList.add('loin'); $('#accueil').hidden = true; ecran.hidden = false; range(); dis('Connexion à ' + p.nom, 'Le PC est prévenu.');
@@ -96,7 +97,7 @@
   function demandePin(s, d) {
     dis('Code PIN de ' + s.p.nom, 'Celui que tu as choisi sur ce PC.');
     var i = h('input', { type: 'password', inputmode: 'numeric', 'aria-label': 'Code PIN', maxlength: 32, autocomplete: 'off' }), m = h('p', { class: 'mal', role: 'alert', text: d.faux ? 'Ce code n’est pas bon. ' + (d.reste > 1 ? 'Il reste ' + d.reste + ' essais.' : 'Dernier essai.') : '' }), ok = h('button', { class: 'bt p', text: 'Continuer' });
-    boite(h('h2', { text: 'Code PIN' }), h('p', { text: 'Choisi sur ' + s.p.nom + '. Seul ce PC le connaît.' }), h('form', { onsubmit: function (e) {
+    boite(h('h2', { text: 'Code PIN' }), h('p', { text: 'Choisi sur ' + s.p.nom + nomme('. Seul ce PC le connaît.', s.p) }), h('form', { onsubmit: function (e) {
       e.preventDefault(); if (!i.value) return; ok.disabled = true; video.play().catch(function () {}); s.geste = true;
       cle(i.value, d.sel, d.n).then(async function (k) { s.k = k; s.alea = d.alea; s.canal.send(JSON.stringify({ t: 'pin', preuve: await signe(k, 'client|' + d.alea + '|' + s.lie) })); });
     } }, i, m, h('div', { class: 'ac' }, h('button', { type: 'button', class: 'bt', onclick: function () { coupe(s); }, text: 'Annuler' }), ok))); i.focus();
