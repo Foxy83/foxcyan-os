@@ -1,0 +1,1 @@
+cd /tmp/z/myremote/android; timeout 560 gradle assembleRelease -Pessai -q > /tmp/rmw/g.log 2>&1; grep -E "error|\.java|FAIL" /tmp/rmw/g.log | head -20; ls -la app/build/outputs/apk/release/*.apk; bash /tmp/ga/envoie.sh

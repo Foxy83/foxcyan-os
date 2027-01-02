@@ -1,6 +1,7 @@
 /* MyRemote : liste des PC, puis écran à distance. Le code PIN est vérifié par le PC lui-même et n'est jamais envoyé, ni à Foxcyan ni au PC. */
 (function () {
   'use strict';
+  Element.prototype.replaceChildren = Element.prototype.replaceChildren || function () { while (this.lastChild) this.removeChild(this.lastChild); this.append.apply(this, arguments); }; // vieux navigateurs
   var B = document.body, csrf = B.dataset.csrf, $ = function (s) { return document.querySelector(s); }, pcs = $('#pcs'), fen = $('#fen'), ecran = $('#ecran'), video = $('#ecran video'), etat = $('#etat'), saisie = $('#saisie');
   var L = [], S = null, tDit, dernier = '', voir = false;
   function h(t, a) { var n = document.createElement(t); for (var k in a || {}) { if (a[k] === null || a[k] === false || a[k] === undefined) continue; if (k === 'text') n.textContent = a[k]; else if (k.slice(0, 2) === 'on') n.addEventListener(k.slice(2), a[k]); else n.setAttribute(k, a[k] === true ? '' : a[k]); } for (var i = 2; i < arguments.length; i++) if (arguments[i]) n.append(arguments[i]); return n; }

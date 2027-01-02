@@ -14,6 +14,6 @@ s=t.find('monkey');
 i=next((i for i,l in enumerate(L) if l.startswith('touche ') ),0)
 for l in L[i:]:
     if l.startswith('##[group]Run for f'): break
-    print(l[:260])
+    if not re.search(r'site-packages|\^\^\^|^    |^  File|~~~',l): print(l[:260])
 P
 done; ls /tmp/gv
