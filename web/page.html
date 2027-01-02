@@ -1,0 +1,12 @@
+<!doctype html><html lang="fr"><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover"><title>MyRemote</title><link rel="stylesheet" href="assets/remote.css"></head><body data-csrf="x" data-login="/"><header id="haut"><a class="lg" href="./"><img src="assets/remote.svg" alt=""><span>My<b>Remote</b></span></a><i></i><button type="button" id="ajout" class="bt">Relier un appareil</button></header>
+<main id="accueil"><h1>Tes appareils</h1><div id="pcs" aria-live="polite"><p class="att">Recherche de tes appareils</p></div><section id="passe" hidden><h2>Dernières connexions</h2><ul></ul></section></main>
+<main id="ecran" hidden>
+  <video autoplay playsinline muted></video><textarea id="saisie" aria-label="Clavier du téléphone" autocapitalize="off" autocomplete="off" autocorrect="off" spellcheck="false"></textarea>
+  <div id="etat" role="status"><span class="rond"></span><b></b><small></small><button type="button" class="bt">Annuler</button></div>
+  <div id="bas" role="toolbar" aria-label="Commandes" hidden></div>
+  <div id="cote" hidden><button type="button" id="poignee" aria-expanded="false" aria-controls="volet" aria-label="Ouvrir le panneau"><svg viewBox="0 0 24 24" aria-hidden="true"><path d="M14 6l-6 6 6 6"/></svg></button><button type="button" id="passeur" hidden></button></div>
+  <aside id="volet" aria-label="Panneau de la connexion" inert></aside>
+</main>
+<dialog id="fen"></dialog><div id="dit" role="status" aria-live="polite"></div>
+<script src="assets/remote.js"></script>
+</body></html>
