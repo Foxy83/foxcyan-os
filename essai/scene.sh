@@ -18,16 +18,16 @@ D() {
 E=/dev/ttyS0; chmod 666 $E; J=/var/home/foxy/Images/essai; U mkdir -p $J; U bash -c "cd $J; M=\$(command -v magick || command -v convert); \$M -size 900x600 gradient:cyan-navy 'photo été.jpg'; \$M -size 900x600 gradient:cyan-navy -fill white -pointsize 60 -annotate +60+300 'Foxcyan lit cette phrase' texte.png; printf '# Salut\n' > note.md; printf '<title>Page</title><body style=margin:0;background:#123><img alt=\"Mon renard\" style=width:100%%;height:80vh src=texte.png>' > page.html"
 systemctl status foxcyanos-geste.service --no-pager -n 8 > $E 2>&1; U systemctl --user status foxcyanos-mydrop.service --no-pager -n 8 > $E 2>&1; ls -la /run/foxcyanos-geste > $E 2>&1
 F sh -c "/usr/libexec/essai-mydrop $J > $E 2>&1"; sleep 5; P 30-depart
-G a,250,200; G b,250,200,700,450; P 31-roue; G k,tab; P 32-face2; G k,tab; G b,700,450,812,385; P 33-vise; G r,0 4; P 34-carte; U ls -la /var/home/foxy/Téléchargements $J > $E 2>&1
+F sh -c "busctl --user monitor org.freedesktop.Notifications --json=short 2>&1 | grep --line-buffered Notify | cut -c1-500 > $E"
+CO() { F sh -c "echo COLLE \$(wl-paste 2>&1 | head -c 300) > $E"; sleep 1; }
+G a,250,200; G b,250,200,335,245; P 31-roue; G k,tab; P 32-face2; G k,tab; G b,335,245,451,183; P 33-vise; G r,0 3; P 34-carte; G p,60,775; G b,60,775,1200,200; P 36-sort; G r,0 1; U ls -la /var/home/foxy/Téléchargements $J > $E 2>&1
 G a,250,200; G b,250,200,800,500; G b,800,500,1350,200; G r,0 2; P 35-dehors
-G p,150,760; G b,150,760,1350,200; P 36-sort; G r,0 2; P 37-sorti
-G p,250,200; G b,250,200,800,500; P 38-sansctrl; G r,0
-G k,meta_l+ctrl+t; P 40-dessus; G k,meta_l+ctrl+t
-G k,meta_l+shift+c 3; P 41-pipette; G c,250,200 2; P 42-couleur; U wl-paste > $E 2>&1; echo > $E
-(cd $J && U python3 -m http.server 8398 --bind 127.0.0.1 > /dev/null 2>&1 &) ; F mysurf http://127.0.0.1:8398/page.html; sleep 14; P 43-page
-G a,800,420; G b,800,420,900,560; P 44-web; G b,900,560,900,440; P 45-web-vise; G r,0 4; P 46-web-carte
-G k,meta_l+shift+t 4; P 47-zone; G p,420,250; G b,420,250,1200,620; P 48-zone-prise; G r,0 1; G k,ret 6; P 49-texte; U wl-paste > $E 2>&1; echo > $E
-F mysurf --appli fichiers $J; sleep 10; P 50-fichiers; F mydrop; sleep 4; P 51-reglages; U ls -la /var/home/foxy/Téléchargements > $E 2>&1
+G k,meta_l+shift+c 3; G c,250,200 1; P 41-couleur; sleep 1; P 42-couleur; CO
+F mysurf http://127.0.0.1:8398/page.html; (cd $J && U python3 -m http.server 8398 --bind 127.0.0.1 > /dev/null 2>&1 &); sleep 14; G c,800,656 6; P 43-page
+G a,800,420; G b,800,420,890,470; P 44-web; G b,890,470,1000,405; P 45-web-vise; G r,0 4; P 46-web-carte
+G k,meta_l+shift+t 4; G p,420,250; G b,420,250,1200,620; G r,0 1; G k,ret 3; P 49-texte; CO
+F mysurf --appli fichiers $J; sleep 10; P 50-fichiers; G a,1038,260; G b,1038,260,1110,300; P 51-fichiers-roue; G b,1110,300,1220,240; G r,0 3; P 52-fichiers-carte
+F mydrop --seul; sleep 4; P 53-reglages; U ls -la /var/home/foxy/Téléchargements $J > $E 2>&1
 journalctl -b _SYSTEMD_USER_UNIT=foxcyanos-mydrop.service --no-pager -o cat | tail -40 | cut -c1-300 > $E; journalctl -b -u foxcyanos-geste.service --no-pager -o cat | tail > $E; journalctl -b _COMM=kwin_wayland --no-pager -o cat | tail -25 | cut -c1-250 > $E; coredumpctl list --no-pager 2>&1 | tail -4 > $E
 }
 until pgrep -x plasmashell >/dev/null; do sleep 2; done; sleep 40
