@@ -22,4 +22,10 @@ class Verifie {
         j("""{"a":"=","i":"B","n":"Un","u":"","p":""}"""); assertEquals("https://un.fr/", s.getJSONObject("t").getJSONArray("B").getString(3))
         j("""{"a":"-","i":"zzz"}"""); j("""{"a":"-","i":"A"}"""); assertEquals(setOf("S", "D", "F"), s.getJSONObject("t").keys().asSequence().toSet()); assertEquals("[\"S\"]", s.getJSONObject("c").getJSONArray("toolbar_____").toString())
     }
+    @Test fun adresse() {
+        fun m(u: String) = Adresse.morceaux(u)?.joinToString("|") { it.first + "=" + when (it.second) { Theme.CYAN -> "c"; Theme.ROUGE -> "r"; Theme.BLANC -> "b"; else -> "g" } }
+        assertEquals("https=c|://=g|ftp.=b|foxcyan.fr=c|/index.php=g", m("https://ftp.foxcyan.fr/index.php")); assertEquals("http=r|://=g|a.b.=b|ex.co.uk=c|:8080/x=g", m("http://a.b.ex.co.uk:8080/x")); assertEquals("https=c|://=g|foxcyan.fr=c", m("https://foxcyan.fr/"))
+        assertEquals("http=r|://=g|192.168.1.1=c", m("http://192.168.1.1/")); assertEquals("https=c|://=g|ex.fr=c|/a=g", m("https://moi:mdp@ex.fr/a")); assertNull(m("about:blank"))
+        assertEquals("https=c|://=g|foxcyan.fr.connexion-securisee.=b|pirate.com=c", m("https://foxcyan.fr.connexion-securisee.pirate.com/login")); assertTrue(Adresse.longue("https://foxcyan.fr.connexion-securisee.pirate.com/login")); assertFalse(Adresse.longue("https://ftp.foxcyan.fr/index.php"))
+    }
 }

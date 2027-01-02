@@ -21,7 +21,7 @@ object Theme {
     lateinit var tous: List<T>
     lateinit var t: T; private set
     val change = ArrayList<() -> Unit>()
-    const val BLANC = 0xFFEEFCFF.toInt(); const val GRIS = 0xFFA3C0C8.toInt(); const val ROUGE = 0xFFFF3B5C.toInt()
+    const val BLANC = 0xFFEEFCFF.toInt(); const val GRIS = 0xFFA3C0C8.toInt(); const val ROUGE = 0xFFFF3B5C.toInt(); const val CYAN = 0xFF00E5FF.toInt()
     fun debut(c: Context) { val a = JSONArray(c.assets.open("themes.json").use { it.readBytes().toString(Charsets.UTF_8) }); tous = (0 until a.length()).map { a.getJSONObject(it).run { fun x(k: String) = Color.parseColor(getString(k))
         T(getString("k"), getString("n"), x("c"), x("b0"), x("b1"), x("b2")) } }; t = tous.find { it.k == Donnees.s("theme", "cyan") } ?: tous[0] }
     fun recu(k: String, c: String) { val n = tous.find { it.k == k } ?: return; if (n === t) return; t = n; Donnees.pose("theme", n.k); change.toList().forEach { it() } }
@@ -37,6 +37,20 @@ object Adresse {
         if (!t.contains(' ') && Regex("^(localhost|\\d{1,3}(\\.\\d{1,3}){3})(:\\d+)?(/|$)", RegexOption.IGNORE_CASE).containsMatchIn(t)) return "http://$t"
         if (!t.contains(' ') && Regex("^[^\\s/?#]+\\.[a-z]{2,}(:\\d+)?([/?#]|$)", RegexOption.IGNORE_CASE).containsMatchIn(t)) return "https://$t"; return recherche(t) }
     fun hote(u: String) = runCatching { URI(u).host?.removePrefix("www.") }.getOrNull() ?: Regex("^[a-z-]+://([^/?#]+)").find(u)?.groupValues?.get(1)?.removePrefix("www.") ?: u
+    /** Le nom qui s'achète : foxcyan.fr pour ftp.foxcyan.fr, exemple.co.uk pour www.exemple.co.uk. */
+    private val DOUBLES = setOf("co", "com", "org", "net", "gov", "gouv", "edu", "ac", "asso", "ne", "or", "go", "nom")
+    fun domaine(h: String): String {
+        if (h.startsWith("[") || Regex("^[\\d.]+$").matches(h)) return h; val p = h.split('.'); if (p.size < 3) return h
+        return p.takeLast(if (p.last().length == 2 && p[p.size - 2] in DOUBLES) 3 else 2).joinToString(".")
+    }
+    /** L'adresse dans la barre : https en cyan, http en rouge, domaine en cyan, sous-domaine en blanc, le reste en gris. */
+    fun morceaux(u: String): List<Pair<String, Int>>? {
+        val m = Regex("^(https?)://(?:[^/?#@]*@)?(\\[[^\\]]+\\]|[^/?#:]+)(:\\d+)?(.*)$", RegexOption.IGNORE_CASE).find(u) ?: return null; val (s, h, port, reste) = m.destructured; val d = domaine(h)
+        val long = s.length + h.length > 27 // adresse longue : le chemin laisse la place, la fin du domaine reste toujours visible
+        return listOf(s to if (s.equals("https", true)) Theme.CYAN else Theme.ROUGE, "://" to Theme.GRIS, h.dropLast(d.length) to Theme.BLANC, d to Theme.CYAN, (if (long) "" else port + (if (reste == "/") "" else reste)) to Theme.GRIS).filter { it.first != "" }
+    }
+    fun longue(u: String) = morceaux(u)?.let { l -> l.sumOf { it.first.length } > 30 && l.last().second == Theme.CYAN } ?: false
+    fun couleurs(u: String): CharSequence { val l = morceaux(u) ?: return hote(u).ifBlank { u }; return android.text.SpannableStringBuilder().apply { for ((t, c) in l) append(t, android.text.style.ForegroundColorSpan(c), android.text.Spanned.SPAN_EXCLUSIVE_EXCLUSIVE) } }
     fun court(u: String) = u.removePrefix("https://").removePrefix("http://").removePrefix("www.").removeSuffix("/")
     fun requete(u: String): String? { val m = Regex("^https://(www\\.google\\.[a-z.]+|search\\.foxcyan\\.fr)/search\\?(.*)").find(u) ?: return null; val q = m.groupValues[2].substringBefore('#').split('&').find { it.startsWith("q=") } ?: return null; return runCatching { java.net.URLDecoder.decode(q.drop(2), "UTF-8") }.getOrNull() }
 }
