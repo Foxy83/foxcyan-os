@@ -198,7 +198,7 @@ def archive(fichiers, dossier, format_):
     b = os.path.basename(fichiers[0].rstrip("/")); e = ext(b) if os.path.isfile(fichiers[0]) else ""
     nom = (b[:-len(e) - 1] if e else b) if len(fichiers) == 1 else os.path.basename(os.path.dirname(fichiers[0])) or "Archive"
     c = libre(os.path.join(dossier, nom + "." + format_))
-    z = os.path.join(os.path.dirname(MOTEUR), "engines/7zip/7zzs"); z = z if os.access(z, os.X_OK) else shutil.which("7zz") or shutil.which("7z") or shutil.which("7za")
+    z = os.path.join(os.path.dirname(MOTEUR), "engines/7zip/7zz"); z = z if os.access(z, os.X_OK) else shutil.which("7zz") or shutil.which("7z") or shutil.which("7za")
     if not z:
         if format_ != "zip": raise Souci("Ce format d’archive n’est pas disponible.")
         import zipfile

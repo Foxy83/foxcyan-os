@@ -11,6 +11,6 @@ prend https://github.com/edwardkim/rhwp/releases/download/v0.8.7/rhwp-v0.8.7-lin
 prend https://github.com/ip7z/7zip/releases/download/26.06/7z2606-linux-x64.tar.xz 2b539cf067b2ad48e1baa5093dbaa8818b73542d1222a0ffde9dc5f2922ea62e z.txz
 prend https://github.com/jgm/pandoc/releases/download/3.14/pandoc-3.14-linux-amd64.tar.gz c5f4720cdefb3f7bdc5d07202ef579feef0d1370773c873804dd8fdaa8c4f1b8 p.tgz
 tar xzf /tmp/r.tgz --no-same-owner --strip-components=1 -C /sortie/engines/rhwp rhwp/rhwp rhwp/LICENSE
-tar xJf /tmp/z.txz --no-same-owner -C /sortie/engines/7zip 7zzs License.txt
+tar xJf /tmp/z.txz --no-same-owner -C /sortie/engines/7zip 7zz License.txt
 tar xzf /tmp/p.tgz --no-same-owner --strip-components=2 -C /sortie/engines/pandoc pandoc-3.14/bin/pandoc
-chown -R root:root /sortie; chmod -R u+rwX,go+rX,go-w /sortie; chmod 755 /sortie/filee-cli /sortie/engines/{rhwp/rhwp,7zip/7zzs,pandoc/pandoc}; du -sh /sortie
+chown -R root:root /sortie; chmod -R u+rwX,go+rX,go-w /sortie; chmod 755 /sortie/filee-cli /sortie/engines/{rhwp/rhwp,7zip/7zz,pandoc/pandoc}; du -sh /sortie
