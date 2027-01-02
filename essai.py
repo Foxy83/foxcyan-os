@@ -25,13 +25,6 @@ sh("input keyevent 111"); time.sleep(1)
 if not cherche("Choisis un code PIN", 2): touche("Autoriser l’accès à distance")
 else: touche("Annuler"); touche("Autoriser l’accès à distance")
 time.sleep(2)
-def champs():
-    x = arbre(); return [(re.search(r'text="([^"]*)"', k)[1], 'focused="true"' in k, re.search(r'bounds="([^"]*)"', k)[1]) for k in re.findall(r"<node [^>]*>", x) if "EditText" in k]
-def bouton(i):
-    c = champs()
-    if len(c) > i: q = list(map(int, re.findall(r"\d+", c[i][2]))); sh(f"input tap {(q[0]+q[2])//2} {(q[1]+q[3])//2}"); time.sleep(1.5)
-if "-d" in sys.argv:
-    print("fenetre", sh("dumpsys window | grep -E 'mCurrentFocus|mFocusedApp'"), champs()); print("A", repr(sh(f"input text {PIN}")), champs()); bouton(0); print("B", repr(sh(f"input text {PIN}")), champs()); print("C", repr(sh("input keyevent 11")), champs()); print("D", sh("dumpsys input_method | grep -E 'mServedView|mCurMethodId|mInputShown|mCurFocusedWindow|mServedInputConnection|inputType'"), flush=True); photo("diag"); sh("input keyevent 4"); time.sleep(1.5); print("E", repr(sh("input text 7")), champs()); print("F", sh("dumpsys input | grep -iE -A3 'focusedwindow|FocusedApp'")[:900], flush=True); photo("diag2"); print(sh("logcat -d -t 300 | grep -iE 'chromium|inputdisp|ImeAdapter|InputMethod|ANR'")[-2500:]); sys.exit()
 sh(f"input text {PIN}"); sh("input keyevent 61"); sh(f"input text {PIN}"); sh("input keyevent 66"); time.sleep(8); photo("avis"); touche("Allow|Autoriser", 4); time.sleep(2); photo("accord")
 if cherche("A single app|Une seule appli|Share one app", 2): touche("A single app|Une seule appli|Share one app"); touche("Entire screen|Écran entier|Share entire screen")
 touche("Start now|Start|Share screen|Next|Commencer|Partager l.écran|Démarrer", 5); time.sleep(5); photo("actif")
